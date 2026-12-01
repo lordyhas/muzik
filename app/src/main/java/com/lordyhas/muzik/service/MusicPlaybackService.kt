@@ -332,6 +332,13 @@ class MusicPlaybackService : MediaLibraryService() {
             SleepTimer.Off -> Unit
             SleepTimer.EndOfTrack -> player.pauseAtEndOfMediaItems = true
             is SleepTimer.At -> sleepJob = serviceScope.launch {
+                if (PlaybackSettings.sleepFinishSong.value) {
+                    delay((timer.endsAtMillis - System.currentTimeMillis()).coerceAtLeast(0L))
+                    // Let the song play out; the "end of track" timer takes over from here
+                    if (player.isPlaying) PlaybackSettings.onSleepTimerWaitsForSongEnd()
+                    else PlaybackSettings.onSleepTimerFinished()
+                    return@launch
+                }
                 val remaining = timer.endsAtMillis - System.currentTimeMillis()
                 if (remaining > FADE_OUT_MS) delay(remaining - FADE_OUT_MS)
 

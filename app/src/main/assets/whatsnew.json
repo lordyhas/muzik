@@ -2,6 +2,27 @@
   "_comment": "Shown to users in the 'What's new' sheet after an update, and at the top of the GitHub release notes. Newest release first. Write for listeners, not developers: what they can do now, in a sentence or two. type is new, improved or fixed.",
   "releases": [
     {
+      "versionCode": 15,
+      "versionName": "1.8.2",
+      "highlights": [
+        {
+          "type": "new",
+          "title": "A sleep timer of any length",
+          "text": "Turn the dial to stop the music after any time up to 8 hours, and see when it will stop. Switch on Let the song finish to stop at the end of the song instead of in the middle."
+        },
+        {
+          "type": "improved",
+          "title": "Next starts the music",
+          "text": "When the music is paused, Next now plays the next song, from the app, the notification, your headphones or your car."
+        },
+        {
+          "type": "fixed",
+          "title": "Stays upright",
+          "text": "Muzik and Muzik Tags no longer turn sideways with your phone, so the screens always look right."
+        }
+      ]
+    },
+    {
       "versionCode": 14,
       "versionName": "1.8.1",
       "highlights": [

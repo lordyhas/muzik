@@ -69,6 +69,7 @@ fun SettingsScreen(
     val filter by viewModel.libraryFilter.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val sleepTimer by viewModel.sleepTimer.collectAsState()
+    val sleepFinishSong by viewModel.sleepFinishSong.collectAsState()
     val playbackSpeed by viewModel.playbackSpeed.collectAsState()
     val equalizer by viewModel.equalizer.collectAsState()
     val equalizerInfo by viewModel.equalizerInfo.collectAsState()
@@ -194,6 +195,8 @@ fun SettingsScreen(
     if (showSleepTimer) {
         SleepTimerSheet(
             timer = sleepTimer,
+            finishSong = sleepFinishSong,
+            onFinishSongChange = { viewModel.setSleepFinishSong(it) },
             onSetMinutes = { viewModel.setSleepTimer(it) },
             onEndOfTrack = { viewModel.setSleepAtEndOfTrack() },
             onCancel = { viewModel.cancelSleepTimer() },

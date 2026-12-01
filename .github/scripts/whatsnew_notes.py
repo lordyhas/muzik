@@ -11,7 +11,7 @@ import json
 import sys
 
 FILE = "app/src/main/assets/whatsnew.json"
-ICONS = {"new": "✨", "improved": "⚡", "fixed": "🛠️"}
+ICONS = {"new": "✧", "improved": "⚡︎", "fixed": "🪲"}
 
 
 def fail(message: str) -> None:

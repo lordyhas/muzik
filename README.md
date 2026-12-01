@@ -10,11 +10,11 @@
 It provides a seamless, fast, and elegant offline listening experience with zero ads and no internet connection required.
 
 <p align="center">
-  <img src="screenshots/home.png" alt="Home screen" width="250">
+  <img src="screenshots/home.jpg" alt="Home screen" width="250">
   &nbsp;
-  <img src="screenshots/now-playing.png" alt="Now Playing screen" width="250">
+  <img src="screenshots/now-playing.jpg" alt="Now Playing screen" width="250">
   &nbsp;
-  <img src="screenshots/lock-screen.png" alt="Lock screen media controls" width="250">
+  <img src="screenshots/playlists.jpg" alt="Playlists screen" width="250">
 </p>
 
 ## Download

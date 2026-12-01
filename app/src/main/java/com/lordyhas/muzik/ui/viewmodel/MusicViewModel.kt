@@ -86,6 +86,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     // Sleep timer / speed / equalizer live in the playback service; the UI only reads & requests changes
     val sleepTimer: StateFlow<SleepTimer> = PlaybackSettings.sleepTimer
+    val sleepFinishSong: StateFlow<Boolean> = PlaybackSettings.sleepFinishSong
     val playbackSpeed: StateFlow<Float> = PlaybackSettings.speed
     val equalizer: StateFlow<EqualizerSettings> = PlaybackSettings.equalizer
     val equalizerInfo: StateFlow<EqualizerInfo?> = PlaybackSettings.equalizerInfo
@@ -613,6 +614,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun setSleepTimer(minutes: Int) = PlaybackSettings.setSleepTimer(minutes)
     fun setSleepAtEndOfTrack() = PlaybackSettings.setSleepAtEndOfTrack()
     fun cancelSleepTimer() = PlaybackSettings.cancelSleepTimer()
+
+    fun setSleepFinishSong(enabled: Boolean) = PlaybackSettings.setSleepFinishSong(enabled)
     fun setPlaybackSpeed(speed: Float) = PlaybackSettings.setSpeed(speed)
     fun setEqualizerEnabled(enabled: Boolean) = PlaybackSettings.setEqualizerEnabled(enabled)
     fun selectEqualizerPreset(preset: Int) = PlaybackSettings.selectEqualizerPreset(preset)

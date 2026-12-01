@@ -9,7 +9,8 @@ import java.lang.reflect.Proxy
 /**
  * The player as the media session sees it: Next stays available on the last song, so the
  * notification and the system media controls never drop the button (Samsung then moves the
- * shuffle button into its place). On the last song, Next goes back to the first one, paused.
+ * shuffle button into its place). Next also starts the music when it was paused, except on
+ * the last song, where it goes back to the first one, paused.
  */
 @UnstableApi
 class NextAlwaysPlayer(player: Player) : ForwardingPlayer(player) {
@@ -21,12 +22,28 @@ class NextAlwaysPlayer(player: Player) : ForwardingPlayer(player) {
     override fun isCommandAvailable(command: Int): Boolean =
         super.isCommandAvailable(command) || (command in NEXT_COMMANDS && hasQueue())
 
+    // Next means "play the next song", even when the music was paused
     override fun seekToNext() {
-        if (wrappedPlayer.hasNextMediaItem()) super.seekToNext() else backToStart()
+        if (wrappedPlayer.hasNextMediaItem()) {
+            super.seekToNext()
+            play()
+        } else {
+            backToStart()
+        }
     }
 
     override fun seekToNextMediaItem() {
-        if (wrappedPlayer.hasNextMediaItem()) super.seekToNextMediaItem() else backToStart()
+        if (wrappedPlayer.hasNextMediaItem()) {
+            super.seekToNextMediaItem()
+            play()
+        } else {
+            backToStart()
+        }
+    }
+
+    override fun play() {
+        if (wrappedPlayer.playbackState == Player.STATE_IDLE) wrappedPlayer.prepare()
+        super.play()
     }
 
     // The session hears about command changes through its listener, with the player's own list:
