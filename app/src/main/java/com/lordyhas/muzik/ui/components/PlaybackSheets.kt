@@ -107,7 +107,7 @@ internal fun SheetDragHandle() {
 
 // ─── Sleep timer ────────────────────────────────────────────────────────────
 
-private val SLEEP_SHORTCUTS = listOf(15, 30, 45, 60, 90, 120)
+private val SLEEP_SHORTCUTS = listOf(15, 30, 45, 60, 120)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
