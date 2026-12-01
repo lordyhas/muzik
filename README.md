@@ -10,13 +10,11 @@
 It provides a seamless, fast, and elegant offline listening experience with zero ads and no internet connection required.
 
 <p align="center">
-  <img src="screenshots/home.jpg" alt="Home screen" width="200">
+  <img src="screenshots/home.jpg" alt="Home screen" width="250">
   &nbsp;
-  <img src="screenshots/now-playing.jpg" alt="Now Playing screen" width="200">
+  <img src="screenshots/now-playing.jpg" alt="Now Playing screen" width="250">
   &nbsp;
-  <img src="screenshots/visualizer.jpg" alt="Now Playing with the audio visualizer" width="200">
-  &nbsp;
-  <img src="screenshots/playlists.jpg" alt="Playlists screen" width="200">
+  <img src="screenshots/playlists.jpg" alt="Playlists screen" width="250">
 </p>
 
 ## Download
