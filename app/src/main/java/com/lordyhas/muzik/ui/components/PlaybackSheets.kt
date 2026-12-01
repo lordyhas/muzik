@@ -24,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -37,24 +36,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Minus
-import com.composables.icons.lucide.Moon
 import com.composables.icons.lucide.Music
-import com.composables.icons.lucide.Plus
-import com.composables.icons.lucide.Timer
 import com.composables.icons.lucide.TimerOff
 import com.lordyhas.muzik.service.EqualizerInfo
 import com.lordyhas.muzik.service.EqualizerSettings
@@ -70,8 +62,14 @@ import com.lordyhas.muzik.ui.theme.TextMuted
 import com.lordyhas.muzik.ui.theme.TextPrimary
 import com.lordyhas.muzik.ui.theme.TextSecondary
 import java.util.Locale
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import android.text.format.DateFormat
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalContext
+import com.composables.icons.lucide.Clock
+import com.composables.icons.lucide.ListEnd
+import java.util.Date
 
 /** Milliseconds left on a running timer, ticking every second; null when no timed sleep is set. */
 @Composable
@@ -109,10 +107,14 @@ internal fun SheetDragHandle() {
 
 // ─── Sleep timer ────────────────────────────────────────────────────────────
 
+private val SLEEP_SHORTCUTS = listOf(15, 30, 45, 60, 90, 120)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SleepTimerSheet(
     timer: SleepTimer,
+    finishSong: Boolean,
+    onFinishSongChange: (Boolean) -> Unit,
     onSetMinutes: (Int) -> Unit,
     onEndOfTrack: () -> Unit,
     onCancel: () -> Unit,
@@ -120,6 +122,14 @@ fun SleepTimerSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val remaining = rememberSleepRemaining(timer)
+    // A running timer opens on what's left of it, rounded up to the minute
+    var minutes by remember {
+        mutableIntStateOf(
+            if (timer is SleepTimer.At) ((timer.endsAtMillis - System.currentTimeMillis() + 59_999L) / 60_000L)
+                .toInt().coerceIn(SleepDialMath.MIN_MINUTES, SleepDialMath.MAX_MINUTES)
+            else 30
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -140,73 +150,160 @@ fun SleepTimerSheet(
                 text = when (timer) {
                     is SleepTimer.At -> "Music stops in ${formatCountdown(remaining ?: 0)}"
                     SleepTimer.EndOfTrack -> "Music stops when this song ends"
-                    SleepTimer.Off -> "Music fades out and pauses when the timer ends"
+                    SleepTimer.Off -> "Turn the moon to choose when the music stops"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (timer == SleepTimer.Off) TextSecondary else AccentPrimary
             )
 
+            Spacer(modifier = Modifier.height(20.dp))
+
+            SleepTimerDial(
+                minutes = minutes,
+                onMinutesChange = { minutes = it },
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+            StopsAtLabel(minutes = minutes, modifier = Modifier.align(Alignment.CenterHorizontally))
             Spacer(modifier = Modifier.height(16.dp))
 
-            SLEEP_PRESETS.forEach { minutes ->
-                SheetOption(
-                    icon = Lucide.Moon,
-                    label = if (minutes < 60) "$minutes minutes" else if (minutes == 60) "1 hour" else "1 hour 30 minutes",
-                    selected = timer is SleepTimer.At && timer.totalMillis == minutes * 60_000L,
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SLEEP_SHORTCUTS.forEach { option ->
+                    FilterChip(
+                        selected = minutes == option,
+                        onClick = { minutes = option },
+                        label = { Text(formatSleepMinutes(option)) },
+                        shape = CircleShape,
+                        colors = chipColors(),
+                        border = null
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(SurfaceCard)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onFinishSongChange(!finishSong) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Lucide.Music, contentDescription = null, tint = AccentPrimary, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Let the song finish", style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+                        Text(
+                            text = if (finishSong) "Stops once the song ends" else "Fades out when the time is up",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                    Switch(
+                        checked = finishSong,
+                        onCheckedChange = onFinishSongChange,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = AccentPrimary,
+                            checkedThumbColor = Color.White,
+                            uncheckedTrackColor = SurfaceElevated,
+                            uncheckedBorderColor = StrokeSubtle
+                        )
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(StrokeSubtle)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            onEndOfTrack()
+                            onDismiss()
+                        }
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Lucide.ListEnd, contentDescription = null, tint = AccentPrimary, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Text(
+                        "Stop after this song",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = TextPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (timer == SleepTimer.EndOfTrack) {
+                        Icon(Lucide.Check, contentDescription = "Selected", tint = AccentPrimary, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (timer != SleepTimer.Off) {
+                    OutlinedButton(
+                        onClick = {
+                            onCancel()
+                            onDismiss()
+                        },
+                        border = BorderStroke(1.dp, StrokeSubtle),
+                        modifier = Modifier.weight(1f).height(52.dp)
+                    ) {
+                        Icon(Lucide.TimerOff, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Turn off", color = TextPrimary)
+                    }
+                }
+                Button(
                     onClick = {
                         onSetMinutes(minutes)
                         onDismiss()
-                    }
-                )
-            }
-            val customMinutesSet = (timer as? SleepTimer.At)
-                ?.let { (it.totalMillis / 60_000L).toInt() }
-                ?.takeIf { it !in SLEEP_PRESETS }
-            var showCustom by remember { mutableStateOf(false) }
-            var customMinutes by remember { mutableIntStateOf(customMinutesSet ?: 20) }
-            SheetOption(
-                icon = Lucide.Timer,
-                label = if (customMinutesSet != null) "Custom · ${formatSleepMinutes(customMinutesSet)}" else "Custom",
-                selected = customMinutesSet != null && !showCustom,
-                onClick = { showCustom = !showCustom }
-            )
-            if (showCustom) {
-                CustomSleepPicker(
-                    minutes = customMinutes,
-                    onMinutesChange = { customMinutes = it },
-                    onStart = {
-                        onSetMinutes(customMinutes)
-                        onDismiss()
-                    }
-                )
-            }
-            SheetOption(
-                icon = Lucide.Music,
-                label = "End of current song",
-                selected = timer == SleepTimer.EndOfTrack,
-                onClick = {
-                    onEndOfTrack()
-                    onDismiss()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentFill, contentColor = OnAccentFill),
+                    modifier = Modifier.weight(1f).height(52.dp)
+                ) {
+                    Text(if (timer is SleepTimer.At) "Update" else "Start", fontWeight = FontWeight.Bold)
                 }
-            )
-            if (timer != SleepTimer.Off) {
-                SheetOption(
-                    icon = Lucide.TimerOff,
-                    label = "Turn off timer",
-                    selected = false,
-                    tint = TextSecondary,
-                    onClick = {
-                        onCancel()
-                        onDismiss()
-                    }
-                )
             }
         }
     }
 }
 
-private val SLEEP_PRESETS = listOf(5, 15, 30, 45, 60, 90)
-private const val SLEEP_MAX_MINUTES = 240
+/** "Stops at 01:14", in the phone's own 12/24-hour format, kept current while the sheet is open. */
+@Composable
+private fun StopsAtLabel(minutes: Int, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(10_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    val stopsAt = remember(minutes, now) {
+        DateFormat.getTimeFormat(context).format(Date(now + minutes * 60_000L))
+    }
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(Lucide.Clock, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(16.dp))
+        Spacer(modifier = Modifier.width(6.dp))
+        Text("Stops at ", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        Text(stopsAt, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = TextPrimary)
+    }
+}
 
 /** "45 min", "1 h", "2 h 15 min". */
 fun formatSleepMinutes(minutes: Int): String {
@@ -216,91 +313,6 @@ fun formatSleepMinutes(minutes: Int): String {
         h == 0 -> "$m min"
         m == 0 -> "$h h"
         else -> "$h h $m min"
-    }
-}
-
-/** Any length from 1 minute to 4 hours: a slider for big moves, − / + for the exact minute. */
-@Composable
-private fun CustomSleepPicker(
-    minutes: Int,
-    onMinutesChange: (Int) -> Unit,
-    onStart: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 8.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(SurfaceCard)
-            .padding(horizontal = 12.dp, vertical = 12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-                onClick = { onMinutesChange((minutes - 1).coerceAtLeast(1)) },
-                enabled = minutes > 1
-            ) {
-                Icon(Lucide.Minus, contentDescription = "One minute less", tint = TextPrimary)
-            }
-            Text(
-                text = formatSleepMinutes(minutes),
-                style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(
-                onClick = { onMinutesChange((minutes + 1).coerceAtMost(SLEEP_MAX_MINUTES)) },
-                enabled = minutes < SLEEP_MAX_MINUTES
-            ) {
-                Icon(Lucide.Plus, contentDescription = "One minute more", tint = TextPrimary)
-            }
-        }
-        ThinSlider(
-            value = minutes.toFloat(),
-            onValueChange = { onMinutesChange(it.roundToInt().coerceIn(1, SLEEP_MAX_MINUTES)) },
-            onValueChangeFinished = {},
-            valueRange = 1f..SLEEP_MAX_MINUTES.toFloat(),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Button(
-            onClick = onStart,
-            colors = ButtonDefaults.buttonColors(containerColor = AccentFill, contentColor = OnAccentFill),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Start timer")
-        }
-    }
-}
-
-@Composable
-private fun SheetOption(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    tint: Color = AccentPrimary
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) AccentPrimary.copy(alpha = 0.12f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Spacer(modifier = Modifier.width(14.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = TextPrimary,
-            modifier = Modifier.weight(1f)
-        )
-        if (selected) {
-            Icon(Lucide.Check, contentDescription = "Selected", tint = AccentPrimary, modifier = Modifier.size(20.dp))
-        }
     }
 }
 

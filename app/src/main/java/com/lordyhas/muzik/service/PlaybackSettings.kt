@@ -43,11 +43,16 @@ object PlaybackSettings {
     private const val KEY_EQ_PRESET = "eq_preset"
     private const val KEY_EQ_LEVELS = "eq_levels"
     private const val KEY_SHUFFLE = "shuffle"
+    private const val KEY_SLEEP_FINISH_SONG = "sleep_finish_song"
 
     private var prefs: SharedPreferences? = null
 
     private val _sleepTimer = MutableStateFlow<SleepTimer>(SleepTimer.Off)
     val sleepTimer: StateFlow<SleepTimer> = _sleepTimer.asStateFlow()
+
+    /** When a timed sleep runs out, wait for the song to end instead of fading it out. */
+    private val _sleepFinishSong = MutableStateFlow(false)
+    val sleepFinishSong: StateFlow<Boolean> = _sleepFinishSong.asStateFlow()
 
     private val _speed = MutableStateFlow(1f)
     val speed: StateFlow<Float> = _speed.asStateFlow()
@@ -68,6 +73,7 @@ object PlaybackSettings {
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = p
         _speed.value = p.getFloat(KEY_SPEED, 1f)
+        _sleepFinishSong.value = p.getBoolean(KEY_SLEEP_FINISH_SONG, false)
         // Shuffle used to be saved with the session; keep the old choice the first time
         _shuffle.value = if (p.contains(KEY_SHUFFLE)) p.getBoolean(KEY_SHUFFLE, false)
             else context.applicationContext.getSharedPreferences("muzik_session", Context.MODE_PRIVATE).getBoolean("shuffle", false)
@@ -94,6 +100,11 @@ object PlaybackSettings {
 
     fun cancelSleepTimer() {
         _sleepTimer.value = SleepTimer.Off
+    }
+
+    fun setSleepFinishSong(enabled: Boolean) {
+        _sleepFinishSong.value = enabled
+        prefs?.edit { putBoolean(KEY_SLEEP_FINISH_SONG, enabled) }
     }
 
     // ─── Shuffle ────────────────────────────────────────────────────────────
@@ -149,6 +160,11 @@ object PlaybackSettings {
 
     internal fun publishEqualizerInfo(info: EqualizerInfo?) {
         _equalizerInfo.value = info
+    }
+
+    /** A timed sleep ran out while "let the song finish" is on: stop at the end of this song. */
+    internal fun onSleepTimerWaitsForSongEnd() {
+        _sleepTimer.value = SleepTimer.EndOfTrack
     }
 
     internal fun onSleepTimerFinished() {

@@ -126,6 +126,7 @@ fun MainAppScreen(
     val playlists by viewModel.playlists.collectAsState()
     val showCreatePlaylistDialog by viewModel.showCreatePlaylistDialog.collectAsState()
     val sleepTimer by viewModel.sleepTimer.collectAsState()
+    val sleepFinishSong by viewModel.sleepFinishSong.collectAsState()
     val likedIds by viewModel.likedSongIds.collectAsState()
     val showLyrics by viewModel.showLyrics.collectAsState()
     val lyricsState by viewModel.lyrics.collectAsState()
@@ -572,6 +573,8 @@ fun MainAppScreen(
         if (showSleepTimerSheet) {
             SleepTimerSheet(
                 timer = sleepTimer,
+                finishSong = sleepFinishSong,
+                onFinishSongChange = { viewModel.setSleepFinishSong(it) },
                 onSetMinutes = { viewModel.setSleepTimer(it) },
                 onEndOfTrack = { viewModel.setSleepAtEndOfTrack() },
                 onCancel = { viewModel.cancelSleepTimer() },
