@@ -39,6 +39,8 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:screenOrientation="portrait"
+            tools:ignore="LockedOrientationActivity,DiscouragedApi"
             android:label="@string/app_name"
             android:theme="@style/Theme.Muzik">
             <intent-filter>
@@ -62,6 +64,8 @@
         <activity
             android:name=".tageditor.TagEditorActivity"
             android:exported="true"
+            android:screenOrientation="portrait"
+            tools:ignore="LockedOrientationActivity,DiscouragedApi"
             android:icon="@drawable/ic_tag_editor"
             android:label="@string/tag_editor_app_name"
             android:launchMode="singleTask"
