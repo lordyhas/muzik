@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.media.audiofx.Equalizer
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -35,6 +36,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.lordyhas.muzik.MainActivity
 import com.lordyhas.muzik.data.repository.LibraryRepository
+import com.lordyhas.muzik.data.repository.TasteStore
 import com.lordyhas.muzik.service.QueuePlayer.cleanUpAfterLoop
 import com.lordyhas.muzik.service.QueuePlayer.isLoopTransition
 import com.lordyhas.muzik.service.QueuePlayer.removeSongs
@@ -73,12 +75,17 @@ class MusicPlaybackService : MediaLibraryService() {
     private var lastIndex = 0
     private var lastCount = 0
 
+    /** How long each song is heard and how it ends (full play or skip), for the taste profile. */
+    private val listeningTracker = ListeningTracker()
+
     private val playerListener = object : Player.Listener {
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             attachEqualizer(audioSessionId)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            trackTransition(mediaItem, reason)
+
             // Counted here (not in the UI) so plays are tracked even when the app is closed
             pendingPlayRecord = mediaItem?.mediaId
             if (exoPlayer?.playWhenReady == true) recordPendingPlay()
@@ -94,6 +101,7 @@ class MusicPlaybackService : MediaLibraryService() {
         }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            exoPlayer?.let { listeningTracker.setDuration(it.duration) }
             rememberPosition()
         }
 
@@ -116,7 +124,12 @@ class MusicPlaybackService : MediaLibraryService() {
             updateWidget()
         }
 
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) exoPlayer?.let { listeningTracker.setDuration(it.duration) }
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            listeningTracker.setPlaying(isPlaying, SystemClock.elapsedRealtime())
             updateWidget()
             if (isPlaying) SpectrumAnalyzer.onResume() else SpectrumAnalyzer.onPause()
             if (isPlaying) {
@@ -142,6 +155,7 @@ class MusicPlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         PlaybackSettings.init(this)
+        TasteStore.init(this)
         libraryRepository = LibraryRepository(this)
         libraryTree = MediaLibraryTree(this)
 
@@ -198,6 +212,7 @@ class MusicPlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        listeningTracker.finish(SystemClock.elapsedRealtime(), endedNaturally = false, movedOn = false)?.let(::recordFinishedPlay)
         saveProgress()
         serviceScope.cancel()
         PlaybackSettings.cancelSleepTimer()
@@ -241,6 +256,36 @@ class MusicPlaybackService : MediaLibraryService() {
         serviceScope.launch(Dispatchers.IO) {
             try {
                 libraryRepository.recordPlay(songId)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    /**
+     * Closes the play of the song being left (a full play when the player reached its end, a
+     * skip when the listener moved on early) and starts following the new one.
+     */
+    private fun trackTransition(mediaItem: MediaItem?, reason: Int) {
+        val clock = SystemClock.elapsedRealtime()
+        val endedNaturally = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+            reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+        val movedOn = reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+        listeningTracker.finish(clock, endedNaturally, movedOn)?.let(::recordFinishedPlay)
+        listeningTracker.start(
+            songId = mediaItem?.mediaId?.toLongOrNull(),
+            wallMs = System.currentTimeMillis(),
+            clockMs = clock,
+            playing = exoPlayer?.isPlaying == true
+        )
+        exoPlayer?.let { listeningTracker.setDuration(it.duration) }
+    }
+
+    private fun recordFinishedPlay(play: ListeningTracker.FinishedPlay) {
+        // Not on serviceScope: onDestroy cancels it right after the last play is closed
+        recordScope.launch {
+            try {
+                libraryRepository.recordOutcome(play.songId, play.playedAt, play.listenedMs, play.outcome)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -558,6 +603,8 @@ class MusicPlaybackService : MediaLibraryService() {
     }
 
     private companion object {
+        /** Outlives the service, so the play that was going on when it stops is still saved. */
+        val recordScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         const val FADE_OUT_MS = 10_000L
         const val ACTION_SHUFFLE = "com.lordyhas.muzik.SHUFFLE"
         const val ACTION_REPEAT = "com.lordyhas.muzik.REPEAT"

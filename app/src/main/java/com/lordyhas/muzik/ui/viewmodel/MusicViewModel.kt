@@ -30,6 +30,7 @@ import com.lordyhas.muzik.data.model.groupIntoFolders
 import com.lordyhas.muzik.data.model.mergeEditedOrder
 import com.lordyhas.muzik.data.repository.LibraryFilterStore
 import com.lordyhas.muzik.data.repository.PinStore
+import com.lordyhas.muzik.data.repository.TasteStore
 import com.lordyhas.muzik.data.model.Pin
 import com.lordyhas.muzik.data.model.ListeningStats
 import com.lordyhas.muzik.data.model.listeningStats
@@ -82,6 +83,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         PlaybackSettings.init(application)
         LibraryFilterStore.init(application)
         PinStore.init(application)
+        TasteStore.init(application)
     }
 
     // Sleep timer / speed / equalizer live in the playback service; the UI only reads & requests changes
@@ -101,6 +103,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             LibraryFilterStore.filter.collect { filter -> _songs.value = _allSongs.value.filteredBy(filter) }
+        }
+        viewModelScope.launch {
+            _songs.collect { TasteStore.setLibrary(it) }
         }
     }
 
