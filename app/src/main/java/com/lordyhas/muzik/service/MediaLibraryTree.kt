@@ -14,6 +14,7 @@ import com.lordyhas.muzik.data.model.forVoiceSearch
 import com.lordyhas.muzik.data.model.groupIntoAlbums
 import com.lordyhas.muzik.data.repository.LibraryFilterStore
 import com.lordyhas.muzik.data.repository.LibraryRepository
+import com.lordyhas.muzik.data.repository.MixStore
 import com.lordyhas.muzik.data.repository.MusicRepository
 import com.lordyhas.muzik.data.repository.PlaylistRepository
 import com.lordyhas.muzik.service.QueuePlayer.withQueueMarksOf
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.first
  * Browse tree exposed to Android Auto and other media browsers:
  *
  * root
+ * ├── Mix for you
  * ├── Recently played
  * ├── Liked Songs
  * ├── Playlists → playlist → songs
@@ -50,6 +52,7 @@ class MediaLibraryTree(private val context: Context) {
         val playlistSongs: Map<String, List<Long>>,
         val liked: List<Long>,
         val recent: List<Long>,
+        val mix: List<Long>,
         val loadedAt: Long
     )
 
@@ -73,6 +76,7 @@ class MediaLibraryTree(private val context: Context) {
                 .sortedByDescending { it.lastPlayedAt }
                 .take(50)
                 .map { it.songId },
+            mix = MixStore.ids(context),
             loadedAt = SystemClock.elapsedRealtime()
         )
         cached = snapshot
@@ -84,7 +88,8 @@ class MediaLibraryTree(private val context: Context) {
     suspend fun children(parentId: String): List<MediaItem> {
         val s = snapshot()
         return when {
-            parentId == ROOT -> listOf(
+            parentId == ROOT -> listOfNotNull(
+                folder(MIX, "Mix for you", MediaMetadata.MEDIA_TYPE_PLAYLIST, browsable = false).takeIf { s.mix.isNotEmpty() },
                 folder(RECENT, "Recently played", MediaMetadata.MEDIA_TYPE_PLAYLIST, browsable = false),
                 folder(LIKED, "Liked Songs", MediaMetadata.MEDIA_TYPE_PLAYLIST, browsable = false),
                 folder(PLAYLISTS, "Playlists", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
@@ -169,6 +174,7 @@ class MediaLibraryTree(private val context: Context) {
     // ─── Helpers ────────────────────────────────────────────────────────────
 
     private fun songsOf(parentId: String, s: Snapshot): List<Song> = when {
+        parentId == MIX -> s.mix.mapNotNull { s.songsById[it] }
         parentId == RECENT -> s.recent.mapNotNull { s.songsById[it] }
         parentId == LIKED -> s.liked.mapNotNull { s.songsById[it] }
         parentId == SONGS -> s.songs
@@ -232,6 +238,7 @@ class MediaLibraryTree(private val context: Context) {
     companion object {
         const val ROOT = "root"
         private const val RECENT = "recent"
+        private const val MIX = "mix"
         private const val LIKED = "liked"
         private const val PLAYLISTS = "playlists"
         private const val ALBUMS = "albums"

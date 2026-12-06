@@ -29,6 +29,7 @@ import com.composables.icons.lucide.Flame
 import com.composables.icons.lucide.Heart
 import com.composables.icons.lucide.History
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Sparkles
 import com.lordyhas.muzik.data.model.SmartPlaylist
 import com.lordyhas.muzik.data.model.SmartPlaylistType
 import com.lordyhas.muzik.ui.theme.AppThemeStore
@@ -38,6 +39,7 @@ import com.lordyhas.muzik.ui.theme.contentColorOn
 /** Visual identity (icon + gradient) of each smart playlist. */
 val SmartPlaylistType.icon: ImageVector
     get() = when (this) {
+        SmartPlaylistType.FOR_YOU -> Lucide.Sparkles
         SmartPlaylistType.LIKED -> Lucide.HeartFilled
         SmartPlaylistType.MOST_PLAYED -> Lucide.Flame
         SmartPlaylistType.RECENTLY_ADDED -> Lucide.BadgePlus
@@ -46,6 +48,7 @@ val SmartPlaylistType.icon: ImageVector
 
 val SmartPlaylistType.gradient: List<Color>
     get() = when (this) {
+        SmartPlaylistType.FOR_YOU -> AppThemeStore.current.colors.forYou
         SmartPlaylistType.LIKED -> AppThemeStore.current.colors.liked
         SmartPlaylistType.MOST_PLAYED -> AppThemeStore.current.colors.mostPlayed
         SmartPlaylistType.RECENTLY_ADDED -> AppThemeStore.current.colors.recentlyAdded
