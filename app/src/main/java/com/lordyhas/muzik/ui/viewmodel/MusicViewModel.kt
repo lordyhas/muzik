@@ -18,6 +18,8 @@ import com.lordyhas.muzik.data.model.Folder
 import com.lordyhas.muzik.data.model.SearchResults
 import com.lordyhas.muzik.data.model.SmartPlaylist
 import com.lordyhas.muzik.data.model.SmartPlaylistType
+import com.lordyhas.muzik.data.model.MixForYou
+import com.lordyhas.muzik.data.model.SongSignals
 import com.lordyhas.muzik.data.model.SongSort
 import com.lordyhas.muzik.data.model.Artist
 import com.lordyhas.muzik.data.model.Playlist
@@ -27,10 +29,6 @@ import com.lordyhas.muzik.data.model.filteredBy
 import com.lordyhas.muzik.data.model.forVoiceSearch
 import com.lordyhas.muzik.data.model.groupIntoAlbums
 import com.lordyhas.muzik.data.model.groupIntoFolders
-import com.lordyhas.muzik.data.model.MixForYou
-import com.lordyhas.muzik.data.model.SongSignals
-import com.lordyhas.muzik.data.model.TasteProfile
-import com.lordyhas.muzik.data.model.tasteItem
 import com.lordyhas.muzik.data.model.mergeEditedOrder
 import com.lordyhas.muzik.data.repository.LibraryFilterStore
 import com.lordyhas.muzik.data.repository.MixStore
@@ -383,8 +381,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun buildMix(songList: List<Song>, signals: Map<Long, SongSignals>) {
-        val profile = TasteProfile(signals, songList.map { it.tasteItem() })
-        val mix = MixForYou.build(songList, Song::tasteItem, profile, System.currentTimeMillis(), kotlin.random.Random.Default)
+        val mix = MixForYou.forLibrary(songList, signals, System.currentTimeMillis(), kotlin.random.Random.Default)
         val ids = mix.map { it.id }
         MixStore.save(getApplication(), MixStore.today(), ids)
         _mixIds.value = ids

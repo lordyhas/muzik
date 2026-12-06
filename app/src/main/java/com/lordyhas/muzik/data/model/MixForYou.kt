@@ -25,6 +25,12 @@ object MixForYou {
     /** Share of the mix that goes to songs never played, once there is a history. */
     const val UNHEARD_SHARE = 0.3
 
+    /** The mix for the whole [library], from the listener's [signals]. */
+    fun forLibrary(library: List<Song>, signals: Map<Long, SongSignals>, nowMillis: Long, random: Random): List<Song> {
+        val profile = TasteProfile(signals, library.map { it.tasteItem() })
+        return build(library, Song::tasteItem, profile, nowMillis, random)
+    }
+
     fun <T> build(
         items: List<T>,
         item: (T) -> TasteItem,
