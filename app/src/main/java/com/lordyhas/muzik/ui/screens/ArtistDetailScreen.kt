@@ -70,10 +70,7 @@ fun ArtistDetailScreen(
                 circular = true,
                 placeholderIcon = Lucide.UserRound,
                 onPlay = { viewModel.playArtist(artist) },
-                onShuffle = {
-                    val shuffled = songs.shuffled()
-                    if (shuffled.isNotEmpty()) viewModel.playSong(shuffled.first(), shuffled)
-                }
+                onShuffle = { viewModel.playShuffled(songs) }
             )
         }
 
