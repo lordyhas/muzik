@@ -22,6 +22,9 @@ import com.lordyhas.muzik.data.model.SongSort
 import com.lordyhas.muzik.data.model.Artist
 import com.lordyhas.muzik.data.model.Playlist
 import com.lordyhas.muzik.data.model.Song
+import com.lordyhas.muzik.data.model.HistoryPlay
+import com.lordyhas.muzik.data.model.PlayOutcome
+import com.lordyhas.muzik.data.model.SongRadio
 import com.lordyhas.muzik.data.model.LibraryFilter
 import com.lordyhas.muzik.data.model.filteredBy
 import com.lordyhas.muzik.data.model.forVoiceSearch
@@ -70,6 +73,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @UnstableApi
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
@@ -567,6 +571,27 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             _playingPlaylistId.value = null
             val shuffled = all.shuffled()
             musicController.playSongList(shuffled, 0)
+        }
+    }
+
+    /**
+     * "Start radio": [seed], then songs that go with it (heard in the same sessions, kept in
+     * the same playlists, same artist, album or folder...), see SongRadio.
+     */
+    fun startRadio(seed: Song) {
+        val library = _songs.value
+        viewModelScope.launch {
+            val radio = withContext(Dispatchers.Default) {
+                val history = libraryRepository.recentPlayEvents()
+                    .map { HistoryPlay(it.songId, it.playedAt, PlayOutcome.of(it.outcome)) }
+                val playlistSongs = playlistRepository.getAllPlaylistSongs().first()
+                    .groupBy { it.playlistId }.values.map { rows -> rows.map { it.songId } }
+                val together = SongRadio.together(seed.id, history, playlistSongs)
+                SongRadio.build(seed, library, TasteStore.profile(), together, System.currentTimeMillis(), kotlin.random.Random.Default)
+            }
+            _playingPlaylistId.value = null
+            musicController.playInOrder(radio)
+            showMessage("Radio · ${seed.title}")
         }
     }
 

@@ -113,6 +113,7 @@ fun ArtistDetailScreen(
                 onToggleLike = { viewModel.toggleLike(song) },
                 onAddToPlaylist = { viewModel.setSongPendingAddToPlaylist(song) },
                 onGoToAlbum = { onGoToAlbum(song.albumId) },
+                onStartRadio = { viewModel.startRadio(song) },
                 onShowDetails = { viewModel.selectSongForDetails(song) },
                 modifier = Modifier.padding(horizontal = 12.dp)
             )

@@ -78,6 +78,7 @@ import com.composables.icons.lucide.ListMusic
 import com.composables.icons.lucide.ListPlus
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MicVocal
+import com.composables.icons.lucide.Radio
 import com.composables.icons.lucide.Moon
 import com.composables.icons.lucide.Repeat
 import com.composables.icons.lucide.Repeat1
@@ -139,7 +140,8 @@ fun NowPlayingScreen(
     onGoToArtist: () -> Unit,
     onShowDetails: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onStartRadio: (() -> Unit)? = null
 ) {
     if (song == null) return
 
@@ -312,6 +314,7 @@ fun NowPlayingScreen(
                                 MenuItem("Queue", Lucide.ListMusic, accent) {
                                     coroutineScope.launch { pagerState.animateScrollToPage(1) }
                                 }
+                                onStartRadio?.let { MenuItem("Start radio", Lucide.Radio, accent, it) }
                                 MenuItem(
                                     if (playbackSpeed != 1f) "Audio effects · ${formatSpeed(playbackSpeed)}" else "Audio effects",
                                     Lucide.SlidersHorizontal,

@@ -566,6 +566,7 @@ fun MainAppScreen(
                     }
                 },
                 onShowDetails = { currentSong?.let { viewModel.selectSongForDetails(it) } },
+                onStartRadio = { currentSong?.let { viewModel.startRadio(it) } },
                 onDismiss = { viewModel.setShowNowPlaying(false) }
             )
         }

@@ -158,6 +158,7 @@ fun AlbumDetailScreen(
                 onToggleLike = { viewModel.toggleLike(song) },
                 onAddToPlaylist = { viewModel.setSongPendingAddToPlaylist(song) },
                 onGoToArtist = { onGoToArtist(song.artist) },
+                onStartRadio = { viewModel.startRadio(song) },
                 onShowDetails = { viewModel.selectSongForDetails(song) },
                 showTrackNumber = true,
                 showArtwork = false,
