@@ -1,5 +1,6 @@
 package com.lordyhas.muzik.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -15,12 +16,31 @@ data class LikedSongEntity(
     val likedAt: Long
 )
 
-/** Listening history per song, used for "Recently played", "Most played" and "Rediscover". */
+/**
+ * Listening history per song, used for "Recently played", "Most played", "Rediscover" and the
+ * taste profile. [completeCount] and [skipCount] count plays that went to the end or were left
+ * early (see PlayOutcomes); they start at 0 for history recorded before v3.
+ */
 @Entity(tableName = "play_stats")
 data class PlayStatEntity(
     @PrimaryKey val songId: Long,
     val playCount: Int,
-    val lastPlayedAt: Long
+    val lastPlayedAt: Long,
+    @ColumnInfo(defaultValue = "0") val skipCount: Int = 0,
+    @ColumnInfo(defaultValue = "0") val completeCount: Int = 0
+)
+
+/**
+ * One finished play, in order: which songs are heard together and one after the other (song
+ * radio). [outcome] is a PlayOutcome code. Only the latest [LibraryDao.MAX_PLAY_EVENTS] are kept.
+ */
+@Entity(tableName = "play_events")
+data class PlayEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val songId: Long,
+    val playedAt: Long,
+    val listenedMs: Long,
+    val outcome: Int
 )
 
 @Dao
@@ -50,4 +70,26 @@ interface LibraryDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertPlayStats(stats: List<PlayStatEntity>)
+
+    @Query("UPDATE play_stats SET completeCount = completeCount + 1 WHERE songId = :songId")
+    suspend fun incrementCompleteCount(songId: Long)
+
+    @Query("UPDATE play_stats SET skipCount = skipCount + 1 WHERE songId = :songId")
+    suspend fun incrementSkipCount(songId: Long)
+
+    // ─── Play events ──────────────────────────────────────────────────────────
+
+    @Insert
+    suspend fun insertPlayEvent(event: PlayEventEntity)
+
+    /** The latest [limit] plays, oldest first. */
+    @Query("SELECT * FROM (SELECT * FROM play_events ORDER BY id DESC LIMIT :limit) ORDER BY id ASC")
+    suspend fun getRecentPlayEvents(limit: Int): List<PlayEventEntity>
+
+    @Query("DELETE FROM play_events WHERE id <= (SELECT MAX(id) FROM play_events) - :keep")
+    suspend fun trimPlayEvents(keep: Int)
+
+    companion object {
+        const val MAX_PLAY_EVENTS = 5000
+    }
 }
