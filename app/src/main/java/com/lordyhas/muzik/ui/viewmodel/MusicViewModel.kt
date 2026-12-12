@@ -27,6 +27,7 @@ import com.lordyhas.muzik.data.model.filteredBy
 import com.lordyhas.muzik.data.model.forVoiceSearch
 import com.lordyhas.muzik.data.model.groupIntoAlbums
 import com.lordyhas.muzik.data.model.groupIntoFolders
+import com.lordyhas.muzik.data.model.tasteItem
 import com.lordyhas.muzik.data.model.mergeEditedOrder
 import com.lordyhas.muzik.data.repository.LibraryFilterStore
 import com.lordyhas.muzik.data.repository.PinStore
@@ -45,6 +46,7 @@ import com.lordyhas.muzik.service.EqualizerInfo
 import com.lordyhas.muzik.service.EqualizerSettings
 import com.lordyhas.muzik.service.MusicController
 import com.lordyhas.muzik.service.PlaybackSettings
+import com.lordyhas.muzik.service.SmartShuffle
 import com.lordyhas.muzik.service.SleepTimer
 import com.lordyhas.muzik.ui.components.UiMessage
 import kotlinx.coroutines.Dispatchers
@@ -539,7 +541,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun playPlaylist(playlist: Playlist, startSong: Song? = null, shuffle: Boolean = false) {
-        val songs = if (shuffle) playlist.songs.shuffled() else playlist.songs
+        val songs = if (shuffle) SmartShuffle.order(playlist.songs, Song::tasteItem) else playlist.songs
         if (songs.isNotEmpty()) {
             val targetSong = startSong ?: songs.first()
             playSong(targetSong, songs)
@@ -561,13 +563,17 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun playRandom() {
-        val all = _songs.value
-        if (all.isNotEmpty()) {
-            _playingPlaylistId.value = null
-            val shuffled = all.shuffled()
-            musicController.playSongList(shuffled, 0)
-        }
+    /** "Shuffle all": the whole library in smart shuffle order. */
+    fun playRandom() = playShuffled(_songs.value)
+
+    /**
+     * Plays [songs] in smart shuffle order (see SmartShuffle): favorites tend to come first,
+     * songs heard in the last hours later, and artists are spread out.
+     */
+    fun playShuffled(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        val ordered = SmartShuffle.order(songs, Song::tasteItem)
+        playSong(ordered.first(), ordered)
     }
 
     fun togglePlayPause() {

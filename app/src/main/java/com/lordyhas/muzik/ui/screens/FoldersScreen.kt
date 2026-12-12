@@ -232,10 +232,7 @@ fun FolderDetailScreen(
                 placeholderIcon = Lucide.Folder,
                 onPlay = { viewModel.playSong(songs.first(), songs) },
                 onAddToQueue = { viewModel.addAllToQueue(songs) },
-                onShuffle = {
-                    val shuffled = songs.shuffled()
-                    viewModel.playSong(shuffled.first(), shuffled)
-                }
+                onShuffle = { viewModel.playShuffled(songs) }
             )
         }
         items(songs, key = { it.contentUri.toString() }) { song ->
