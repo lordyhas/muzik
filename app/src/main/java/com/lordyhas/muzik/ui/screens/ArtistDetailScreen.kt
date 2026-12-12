@@ -70,10 +70,7 @@ fun ArtistDetailScreen(
                 circular = true,
                 placeholderIcon = Lucide.UserRound,
                 onPlay = { viewModel.playArtist(artist) },
-                onShuffle = {
-                    val shuffled = songs.shuffled()
-                    if (shuffled.isNotEmpty()) viewModel.playSong(shuffled.first(), shuffled)
-                }
+                onShuffle = { viewModel.playShuffled(songs) }
             )
         }
 
@@ -113,6 +110,7 @@ fun ArtistDetailScreen(
                 onToggleLike = { viewModel.toggleLike(song) },
                 onAddToPlaylist = { viewModel.setSongPendingAddToPlaylist(song) },
                 onGoToAlbum = { onGoToAlbum(song.albumId) },
+                onStartRadio = { viewModel.startRadio(song) },
                 onShowDetails = { viewModel.selectSongForDetails(song) },
                 modifier = Modifier.padding(horizontal = 12.dp)
             )

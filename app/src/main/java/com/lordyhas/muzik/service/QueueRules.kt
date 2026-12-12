@@ -1,13 +1,15 @@
 package com.lordyhas.muzik.service
 
+import com.lordyhas.muzik.data.model.TasteOrder
 import kotlin.random.Random
 
 /**
  * One song of the play queue. [added] is true for songs put there with "Add to queue";
  * [order] is the song's place in the album/playlist being played, used to undo shuffle.
  * [tag] travels with the entry untouched (the player uses it for the item's original index).
+ * [artist] keeps shuffle from playing the same artist twice in a row.
  */
-data class QueueEntry(val songId: Long, val added: Boolean, val order: Int, val tag: Int = 0)
+data class QueueEntry(val songId: Long, val added: Boolean, val order: Int, val tag: Int = 0, val artist: String = "")
 
 /**
  * The queue is one ordinary list (1, 2, 3, A, B, 4): Previous and Next move through it
@@ -16,6 +18,7 @@ data class QueueEntry(val songId: Long, val added: Boolean, val order: Int, val 
  *
  * - "Add to queue" puts songs right after the current one and the added songs that follow it.
  * - Shuffle only reorders the album/playlist songs still to come; added songs keep their slots.
+ *   It is weighted by [weight] (the listener's taste, see SmartShuffle) and spreads artists.
  * - When the album/playlist loops back to its start (repeat all), added songs are dropped and,
  *   with shuffle on, the album is shuffled again.
  * - Playing another album/playlist replaces the whole list, added songs included.
@@ -34,9 +37,19 @@ object QueueRules {
     fun upcomingAddedCount(entries: List<QueueEntry>, current: Int): Int =
         addIndex(entries, current) - (current + 1).coerceIn(0, entries.size)
 
-    /** The queue with the album/playlist songs after [current] shuffled. */
-    fun shuffled(entries: List<QueueEntry>, current: Int, random: Random = Random.Default): List<QueueEntry> =
-        reorderAlbumSongs(entries, current) { it.shuffled(random) }
+    /**
+     * The queue with the album/playlist songs after [current] shuffled: heavier songs (by
+     * [weight]) tend to come first, and the same artist doesn't play twice in a row when avoidable.
+     */
+    fun shuffled(
+        entries: List<QueueEntry>,
+        current: Int,
+        random: Random = Random.Default,
+        weight: (QueueEntry) -> Double = { 1.0 }
+    ): List<QueueEntry> =
+        reorderAlbumSongs(entries, current) { songs ->
+            TasteOrder.spreadArtists(TasteOrder.weightedShuffle(songs, random, weight)) { it.artist }
+        }
 
     /** The queue with the album/playlist songs after [current] back in their original order. */
     fun unshuffled(entries: List<QueueEntry>, current: Int): List<QueueEntry> =
@@ -51,11 +64,12 @@ object QueueRules {
         entries: List<QueueEntry>,
         current: Int,
         shuffle: Boolean,
-        random: Random = Random.Default
+        random: Random = Random.Default,
+        weight: (QueueEntry) -> Double = { 1.0 }
     ): Pair<List<QueueEntry>, Int> {
         val kept = entries.filterIndexed { i, entry -> i == current || !entry.added }
         val newCurrent = entries.take(current).count { !it.added }
-        val result = if (shuffle) shuffled(kept, newCurrent, random) else kept
+        val result = if (shuffle) shuffled(kept, newCurrent, random, weight) else kept
         return result to newCurrent
     }
 

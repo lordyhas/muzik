@@ -147,6 +147,7 @@ fun PlaylistDetailScreen(
                     onRemoveFromPlaylist = { viewModel.removeSongFromPlaylist(playlist.id, song.id) },
                     onGoToArtist = { onGoToArtist(song.artist) },
                     onGoToAlbum = { onGoToAlbum(song.albumId) },
+                    onStartRadio = { viewModel.startRadio(song) },
                     onShowDetails = { viewModel.selectSongForDetails(song) },
                     // Removing a song (menu, or Undo bringing it back) slides the list instead of jumping
                     modifier = Modifier

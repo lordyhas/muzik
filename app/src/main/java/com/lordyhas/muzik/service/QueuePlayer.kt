@@ -48,7 +48,8 @@ object QueuePlayer {
             songId = item.mediaId.toLongOrNull() ?: -1L,
             added = item.isAddedToQueue,
             order = item.contextOrder(index),
-            tag = index
+            tag = index,
+            artist = item.mediaMetadata.artist?.toString().orEmpty()
         )
     }
 
@@ -70,7 +71,11 @@ object QueuePlayer {
     fun Player.reorderUpcoming(shuffle: Boolean) {
         val entries = queueEntries()
         val current = currentMediaItemIndex
-        val target = if (shuffle) QueueRules.shuffled(entries, current) else QueueRules.unshuffled(entries, current)
+        val target = if (shuffle) {
+            QueueRules.shuffled(entries, current, weight = SmartShuffle.queueWeight(entries))
+        } else {
+            QueueRules.unshuffled(entries, current)
+        }
         replaceUpcoming(target, current)
     }
 
@@ -86,7 +91,9 @@ object QueuePlayer {
     /** After a loop: drops the added songs and, with [shuffle], reshuffles the album. */
     fun Player.cleanUpAfterLoop(shuffle: Boolean) {
         val items = queueItems()
-        val (target, newCurrent) = QueueRules.afterLoop(queueEntries(), currentMediaItemIndex, shuffle)
+        val entries = queueEntries()
+        val weight = if (shuffle) SmartShuffle.queueWeight(entries) else { _: QueueEntry -> 1.0 }
+        val (target, newCurrent) = QueueRules.afterLoop(entries, currentMediaItemIndex, shuffle, weight = weight)
         val keptTags = target.map { it.tag }.toSet()
         items.indices.filter { it !in keptTags }.sortedDescending().forEach { removeMediaItem(it) }
         if (shuffle) replaceUpcoming(target, newCurrent, itemsByTag = items.withIndex().associate { it.index to it.value })

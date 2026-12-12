@@ -12,9 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlaylistEntity::class,
         PlaylistSongEntity::class,
         LikedSongEntity::class,
-        PlayStatEntity::class
+        PlayStatEntity::class,
+        PlayEventEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class MuzikDatabase : RoomDatabase() {
@@ -38,6 +39,17 @@ abstract class MuzikDatabase : RoomDatabase() {
             }
         }
 
+        /** v3: skips and full plays per song, and the play-by-play listening history. */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `play_stats` ADD COLUMN `skipCount` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `play_stats` ADD COLUMN `completeCount` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `play_events` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `songId` INTEGER NOT NULL, `playedAt` INTEGER NOT NULL, `listenedMs` INTEGER NOT NULL, `outcome` INTEGER NOT NULL)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): MuzikDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -45,7 +57,7 @@ abstract class MuzikDatabase : RoomDatabase() {
                     MuzikDatabase::class.java,
                     "muzik_database"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

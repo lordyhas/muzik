@@ -25,7 +25,8 @@ data class MuzikColors(
     val onFill: Color,
     val secondary: Color,
     val gradient: List<Color>,
-    /** Smart playlist covers: Liked, Most Played, Recently Added, Rediscover. */
+    /** Smart playlist covers: Mix for you, Liked, Most Played, Recently Added, Rediscover. */
+    val forYou: List<Color>,
     val liked: List<Color>,
     val mostPlayed: List<Color>,
     val recentlyAdded: List<Color>,
@@ -49,6 +50,7 @@ enum class AppTheme(val label: String, val description: String, val colors: Muzi
             onFill = Color(0xFFFFFFFF),
             secondary = Color(0xFFFF5C7A),
             gradient = listOf(Color(0xFF8B5CF6), Color(0xFFFF5C7A)),
+            forYou = listOf(Color(0xFFFF5C7A), Color(0xFF8B5CF6)),
             liked = listOf(Color(0xFF8B5CF6), Color(0xFFFF5C7A)),
             mostPlayed = listOf(Color(0xFF7C3AED), Color(0xFF4C1D95)),
             recentlyAdded = listOf(Color(0xFF6D28D9), Color(0xFF312E81)),
@@ -70,6 +72,7 @@ enum class AppTheme(val label: String, val description: String, val colors: Muzi
             onFill = Color(0xFF1A0B05),
             secondary = Color(0xFFFFB020),
             gradient = listOf(Color(0xFFFF6B3D), Color(0xFFFFB020)),
+            forYou = listOf(Color(0xFFFFB020), Color(0xFFE8452C)),
             liked = listOf(Color(0xFFFF6B3D), Color(0xFFE8452C)),
             mostPlayed = listOf(Color(0xFFFFB020), Color(0xFFF97316)),
             recentlyAdded = listOf(Color(0xFFC2410C), Color(0xFF7C2D12)),
@@ -91,6 +94,7 @@ enum class AppTheme(val label: String, val description: String, val colors: Muzi
             onFill = Color(0xFF04201C),
             secondary = Color(0xFF818CF8),
             gradient = listOf(Color(0xFF2DD4BF), Color(0xFF6366F1)),
+            forYou = listOf(Color(0xFF14B8A6), Color(0xFF6366F1)),
             liked = listOf(Color(0xFF14B8A6), Color(0xFF0F766E)),
             mostPlayed = listOf(Color(0xFF6366F1), Color(0xFF4338CA)),
             recentlyAdded = listOf(Color(0xFF0D9488), Color(0xFF4F46E5)),

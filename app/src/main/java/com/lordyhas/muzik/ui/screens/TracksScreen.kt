@@ -144,6 +144,7 @@ fun TracksScreen(
                         onAddToPlaylist = { viewModel.setSongPendingAddToPlaylist(song) },
                         onGoToArtist = { onGoToArtist(song.artist) },
                         onGoToAlbum = { onGoToAlbum(song.albumId) },
+                        onStartRadio = { viewModel.startRadio(song) },
                         onShowDetails = { viewModel.selectSongForDetails(song) }
                     )
                 }

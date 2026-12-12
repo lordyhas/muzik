@@ -51,6 +51,7 @@ enum class ArtistSort(val label: String, val alphabetical: Boolean) {
 
 /** Auto-generated playlists built from likes and listening history. */
 enum class SmartPlaylistType(val title: String, val description: String) {
+    FOR_YOU("Mix for you", "Picked from what you love, with a few you haven't heard yet. New every day"),
     LIKED("Liked Songs", "Songs you hearted"),
     MOST_PLAYED("Most Played", "Your all-time favorites"),
     RECENTLY_ADDED("Recently Added", "Newest music on your device"),

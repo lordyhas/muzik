@@ -194,6 +194,7 @@ fun SearchScreen(
                             onAddToPlaylist = { viewModel.setSongPendingAddToPlaylist(song) },
                             onGoToArtist = { onArtistClick(song.artist) },
                             onGoToAlbum = { onAlbumClick(song.albumId) },
+                            onStartRadio = { viewModel.startRadio(song) },
                             onShowDetails = { viewModel.selectSongForDetails(song) },
                             modifier = Modifier.padding(horizontal = 12.dp)
                         )

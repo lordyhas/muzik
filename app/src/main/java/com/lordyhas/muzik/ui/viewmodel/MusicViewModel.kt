@@ -18,18 +18,26 @@ import com.lordyhas.muzik.data.model.Folder
 import com.lordyhas.muzik.data.model.SearchResults
 import com.lordyhas.muzik.data.model.SmartPlaylist
 import com.lordyhas.muzik.data.model.SmartPlaylistType
+import com.lordyhas.muzik.data.model.MixForYou
+import com.lordyhas.muzik.data.model.SongSignals
 import com.lordyhas.muzik.data.model.SongSort
 import com.lordyhas.muzik.data.model.Artist
 import com.lordyhas.muzik.data.model.Playlist
 import com.lordyhas.muzik.data.model.Song
+import com.lordyhas.muzik.data.model.HistoryPlay
+import com.lordyhas.muzik.data.model.PlayOutcome
+import com.lordyhas.muzik.data.model.SongRadio
 import com.lordyhas.muzik.data.model.LibraryFilter
 import com.lordyhas.muzik.data.model.filteredBy
 import com.lordyhas.muzik.data.model.forVoiceSearch
 import com.lordyhas.muzik.data.model.groupIntoAlbums
 import com.lordyhas.muzik.data.model.groupIntoFolders
+import com.lordyhas.muzik.data.model.tasteItem
 import com.lordyhas.muzik.data.model.mergeEditedOrder
 import com.lordyhas.muzik.data.repository.LibraryFilterStore
+import com.lordyhas.muzik.data.repository.MixStore
 import com.lordyhas.muzik.data.repository.PinStore
+import com.lordyhas.muzik.data.repository.TasteStore
 import com.lordyhas.muzik.data.model.Pin
 import com.lordyhas.muzik.data.model.ListeningStats
 import com.lordyhas.muzik.data.model.listeningStats
@@ -44,6 +52,7 @@ import com.lordyhas.muzik.service.EqualizerInfo
 import com.lordyhas.muzik.service.EqualizerSettings
 import com.lordyhas.muzik.service.MusicController
 import com.lordyhas.muzik.service.PlaybackSettings
+import com.lordyhas.muzik.service.SmartShuffle
 import com.lordyhas.muzik.service.SleepTimer
 import com.lordyhas.muzik.ui.components.UiMessage
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +78,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @UnstableApi
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
@@ -82,6 +92,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         PlaybackSettings.init(application)
         LibraryFilterStore.init(application)
         PinStore.init(application)
+        TasteStore.init(application)
     }
 
     // Sleep timer / speed / equalizer live in the playback service; the UI only reads & requests changes
@@ -101,6 +112,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             LibraryFilterStore.filter.collect { filter -> _songs.value = _allSongs.value.filteredBy(filter) }
+        }
+        viewModelScope.launch {
+            _songs.collect { TasteStore.setLibrary(it) }
         }
     }
 
@@ -349,11 +363,55 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         listeningStats(stats.associate { it.songId to it.playCount }, songList)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, null)
 
-    /** Liked Songs, Most Played, Recently Added and Rediscover, derived live from Room + MediaStore. */
-    val smartPlaylists: StateFlow<List<SmartPlaylist>> = combine(_songs, playStats, likedEntities) { songList, stats, liked ->
+    // ─── Mix for you (one per day, see MixForYou) ─────────────────────────────
+
+    private val _mixIds = MutableStateFlow(
+        if (MixStore.day(application) == MixStore.today()) MixStore.ids(application) else emptyList()
+    )
+
+    init {
+        // Room's own flow (not TasteStore's), so the first mix waits for the real history
+        viewModelScope.launch(Dispatchers.Default) {
+            combine(_songs.filter { it.isNotEmpty() }, libraryRepository.getSignals()) { songList, signals -> songList to signals }
+                .collect { (songList, signals) -> if (mixNeedsRebuild(songList)) buildMix(songList, signals) }
+        }
+    }
+
+    /** A new day, no mix yet, or most of it gone from the library (hidden folders, deleted files). */
+    private fun mixNeedsRebuild(songList: List<Song>): Boolean {
+        if (MixStore.day(getApplication()) != MixStore.today()) return true
+        val ids = _mixIds.value
+        if (ids.isEmpty()) return true
+        val present = songList.mapTo(HashSet()) { it.id }
+        return ids.count { it in present } < ids.size / 2
+    }
+
+    private fun buildMix(songList: List<Song>, signals: Map<Long, SongSignals>) {
+        val mix = MixForYou.forLibrary(songList, signals, System.currentTimeMillis(), kotlin.random.Random.Default)
+        val ids = mix.map { it.id }
+        MixStore.save(getApplication(), MixStore.today(), ids)
+        _mixIds.value = ids
+    }
+
+    /** "New mix": picks a fresh one right away. */
+    fun refreshMix() {
+        val songList = _songs.value
+        if (songList.isEmpty()) return
+        viewModelScope.launch(Dispatchers.Default) {
+            buildMix(songList, TasteStore.signals.value)
+            showMessage("New mix ready")
+        }
+    }
+
+    /**
+     * Mix for you, Liked Songs, Most Played, Recently Added and Rediscover, derived live from
+     * Room + MediaStore.
+     */
+    val smartPlaylists: StateFlow<List<SmartPlaylist>> = combine(_songs, playStats, likedEntities, _mixIds) { songList, stats, liked, mixIds ->
         val songMap = songList.associateBy { it.id }
         val monthAgo = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
         listOf(
+            SmartPlaylist(SmartPlaylistType.FOR_YOU, mixIds.mapNotNull { songMap[it] }),
             SmartPlaylist(SmartPlaylistType.LIKED, liked.mapNotNull { songMap[it.songId] }),
             SmartPlaylist(
                 SmartPlaylistType.MOST_PLAYED,
@@ -534,7 +592,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun playPlaylist(playlist: Playlist, startSong: Song? = null, shuffle: Boolean = false) {
-        val songs = if (shuffle) playlist.songs.shuffled() else playlist.songs
+        val songs = if (shuffle) SmartShuffle.order(playlist.songs, Song::tasteItem) else playlist.songs
         if (songs.isNotEmpty()) {
             val targetSong = startSong ?: songs.first()
             playSong(targetSong, songs)
@@ -556,12 +614,37 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun playRandom() {
-        val all = _songs.value
-        if (all.isNotEmpty()) {
+    /** "Shuffle all": the whole library in smart shuffle order. */
+    fun playRandom() = playShuffled(_songs.value)
+
+    /**
+     * Plays [songs] in smart shuffle order (see SmartShuffle): favorites tend to come first,
+     * songs heard in the last hours later, and artists are spread out.
+     */
+    fun playShuffled(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        val ordered = SmartShuffle.order(songs, Song::tasteItem)
+        playSong(ordered.first(), ordered)
+    }
+
+    /**
+     * "Start radio": [seed], then songs that go with it (heard in the same sessions, kept in
+     * the same playlists, same artist, album or folder...), see SongRadio.
+     */
+    fun startRadio(seed: Song) {
+        val library = _songs.value
+        viewModelScope.launch {
+            val radio = withContext(Dispatchers.Default) {
+                val history = libraryRepository.recentPlayEvents()
+                    .map { HistoryPlay(it.songId, it.playedAt, PlayOutcome.of(it.outcome)) }
+                val playlistSongs = playlistRepository.getAllPlaylistSongs().first()
+                    .groupBy { it.playlistId }.values.map { rows -> rows.map { it.songId } }
+                val together = SongRadio.together(seed.id, history, playlistSongs)
+                SongRadio.build(seed, library, TasteStore.profile(), together, System.currentTimeMillis(), kotlin.random.Random.Default)
+            }
             _playingPlaylistId.value = null
-            val shuffled = all.shuffled()
-            musicController.playSongList(shuffled, 0)
+            musicController.playInOrder(radio)
+            showMessage("Radio · ${seed.title}")
         }
     }
 

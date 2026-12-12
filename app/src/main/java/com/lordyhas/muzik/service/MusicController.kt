@@ -12,6 +12,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.lordyhas.muzik.data.model.Song
+import com.lordyhas.muzik.data.model.tasteItem
 import com.lordyhas.muzik.service.QueuePlayer.addToQueue
 import com.lordyhas.muzik.service.QueuePlayer.isAddedToQueue
 import com.lordyhas.muzik.service.QueuePlayer.queueEntries
@@ -214,13 +215,29 @@ class MusicController(private val context: Context) {
         val start = startIndex.coerceIn(0, songs.lastIndex)
         val items = songs.mapIndexed { i, song -> song.toMediaItem(contextOrder = i) }
         val playItems = if (PlaybackSettings.shuffle.value) {
-            items.take(start + 1) + items.drop(start + 1).shuffled()
+            val rest = songs.indices.drop(start + 1)
+            items.take(start + 1) + SmartShuffle.order(rest, { songs[it].tasteItem() }).map { items[it] }
         } else {
             items
         }
 
         controller.shuffleModeEnabled = false
         controller.setMediaItems(playItems, start, 0L)
+        controller.prepare()
+        controller.play()
+        persist()
+    }
+
+    /**
+     * Plays [songs] from the first one in exactly this order, even with shuffle on: a song
+     * radio comes already ordered, closest songs first.
+     */
+    fun playInOrder(songs: List<Song>) {
+        val controller = mediaController ?: return
+        if (songs.isEmpty()) return
+        remember(songs)
+        controller.shuffleModeEnabled = false
+        controller.setMediaItems(songs.mapIndexed { i, song -> song.toMediaItem(contextOrder = i) }, 0, 0L)
         controller.prepare()
         controller.play()
         persist()

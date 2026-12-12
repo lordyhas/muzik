@@ -135,10 +135,7 @@ fun AlbumDetailScreen(
                 ).joinToString("  ·  "),
                 placeholderIcon = Lucide.Disc3,
                 onPlay = { viewModel.playAlbum(album) },
-                onShuffle = {
-                    val shuffled = songs.shuffled()
-                    if (shuffled.isNotEmpty()) viewModel.playSong(shuffled.first(), shuffled)
-                }
+                onShuffle = { viewModel.playShuffled(songs) }
             )
         }
 
@@ -158,6 +155,7 @@ fun AlbumDetailScreen(
                 onToggleLike = { viewModel.toggleLike(song) },
                 onAddToPlaylist = { viewModel.setSongPendingAddToPlaylist(song) },
                 onGoToArtist = { onGoToArtist(song.artist) },
+                onStartRadio = { viewModel.startRadio(song) },
                 onShowDetails = { viewModel.selectSongForDetails(song) },
                 showTrackNumber = true,
                 showArtwork = false,

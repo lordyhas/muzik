@@ -232,6 +232,7 @@ fun HomeScreen(
                             ShortcutTile("Shuffle all", Lucide.Shuffle, Brush.linearGradient(BrandGradient), contentColorOn(BrandGradient)) {
                                 viewModel.playRandom()
                             },
+                            smartTile(SmartPlaylistType.FOR_YOU, onSmartPlaylistClick),
                             smartTile(SmartPlaylistType.LIKED, onSmartPlaylistClick),
                             smartTile(SmartPlaylistType.MOST_PLAYED, onSmartPlaylistClick),
                             smartTile(SmartPlaylistType.RECENTLY_ADDED, onSmartPlaylistClick),
@@ -628,8 +629,8 @@ private fun ShortcutGrid(tiles: List<ShortcutTile>, modifier: Modifier = Modifie
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         tiles.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // A lone last tile takes the whole row
                 row.forEach { tile -> ShortcutTileView(tile, Modifier.weight(1f)) }
-                if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
             }
         }
     }
