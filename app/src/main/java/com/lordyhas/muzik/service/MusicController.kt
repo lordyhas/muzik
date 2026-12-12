@@ -228,6 +228,21 @@ class MusicController(private val context: Context) {
         persist()
     }
 
+    /**
+     * Plays [songs] from the first one in exactly this order, even with shuffle on: a song
+     * radio comes already ordered, closest songs first.
+     */
+    fun playInOrder(songs: List<Song>) {
+        val controller = mediaController ?: return
+        if (songs.isEmpty()) return
+        remember(songs)
+        controller.shuffleModeEnabled = false
+        controller.setMediaItems(songs.mapIndexed { i, song -> song.toMediaItem(contextOrder = i) }, 0, 0L)
+        controller.prepare()
+        controller.play()
+        persist()
+    }
+
     fun addToQueue(song: Song) = addAllToQueue(listOf(song))
 
     /**

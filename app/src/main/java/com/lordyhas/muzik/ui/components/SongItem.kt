@@ -50,6 +50,7 @@ import com.composables.icons.lucide.Info
 import com.composables.icons.lucide.ListMusic
 import com.composables.icons.lucide.ListPlus
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Radio
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.UserRound
 import com.lordyhas.muzik.data.model.Song
@@ -68,6 +69,7 @@ fun SongItem(
     onClick: () -> Unit,
     onAddToQueue: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
+    onStartRadio: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null,
     onGoToArtist: (() -> Unit)? = null,
     onGoToAlbum: (() -> Unit)? = null,
@@ -225,6 +227,7 @@ fun SongItem(
                     }
                     onAddToQueue?.let { MenuItem("Add to queue", Lucide.ListMusic, AccentPrimary, it) }
                     onAddToPlaylist?.let { MenuItem("Add to playlist", Lucide.ListPlus, AccentPrimary, it) }
+                    onStartRadio?.let { MenuItem("Start radio", Lucide.Radio, AccentPrimary, it) }
                     onGoToArtist?.let { MenuItem("Go to artist", Lucide.UserRound, TextSecondary, it) }
                     onGoToAlbum?.let { MenuItem("Go to album", Lucide.Disc3, TextSecondary, it) }
                     onRemoveFromPlaylist?.let { MenuItem("Remove from playlist", Lucide.Trash2, DangerRed, it) }
