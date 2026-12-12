@@ -91,7 +91,16 @@ fun PlaylistsScreen(
                     // Smart playlists, two per row
                     item(span = { GridItemSpan(maxLineSpan) }, key = "smart") {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            smartPlaylists.chunked(2).forEach { row ->
+                            // Mix for you across the whole row, the others two by two
+                            val (mix, others) = smartPlaylists.partition { it.type == SmartPlaylistType.FOR_YOU }
+                            mix.forEach { smart ->
+                                SmartPlaylistTile(
+                                    playlist = smart,
+                                    onClick = { onSmartPlaylistClick(smart.type) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            others.chunked(2).forEach { row ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     row.forEach { smart ->
                                         SmartPlaylistTile(

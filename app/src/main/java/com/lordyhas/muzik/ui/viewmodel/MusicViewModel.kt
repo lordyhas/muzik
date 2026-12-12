@@ -18,6 +18,8 @@ import com.lordyhas.muzik.data.model.Folder
 import com.lordyhas.muzik.data.model.SearchResults
 import com.lordyhas.muzik.data.model.SmartPlaylist
 import com.lordyhas.muzik.data.model.SmartPlaylistType
+import com.lordyhas.muzik.data.model.MixForYou
+import com.lordyhas.muzik.data.model.SongSignals
 import com.lordyhas.muzik.data.model.SongSort
 import com.lordyhas.muzik.data.model.Artist
 import com.lordyhas.muzik.data.model.Playlist
@@ -30,6 +32,7 @@ import com.lordyhas.muzik.data.model.groupIntoFolders
 import com.lordyhas.muzik.data.model.tasteItem
 import com.lordyhas.muzik.data.model.mergeEditedOrder
 import com.lordyhas.muzik.data.repository.LibraryFilterStore
+import com.lordyhas.muzik.data.repository.MixStore
 import com.lordyhas.muzik.data.repository.PinStore
 import com.lordyhas.muzik.data.repository.TasteStore
 import com.lordyhas.muzik.data.model.Pin
@@ -356,11 +359,55 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         listeningStats(stats.associate { it.songId to it.playCount }, songList)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, null)
 
-    /** Liked Songs, Most Played, Recently Added and Rediscover, derived live from Room + MediaStore. */
-    val smartPlaylists: StateFlow<List<SmartPlaylist>> = combine(_songs, playStats, likedEntities) { songList, stats, liked ->
+    // ─── Mix for you (one per day, see MixForYou) ─────────────────────────────
+
+    private val _mixIds = MutableStateFlow(
+        if (MixStore.day(application) == MixStore.today()) MixStore.ids(application) else emptyList()
+    )
+
+    init {
+        // Room's own flow (not TasteStore's), so the first mix waits for the real history
+        viewModelScope.launch(Dispatchers.Default) {
+            combine(_songs.filter { it.isNotEmpty() }, libraryRepository.getSignals()) { songList, signals -> songList to signals }
+                .collect { (songList, signals) -> if (mixNeedsRebuild(songList)) buildMix(songList, signals) }
+        }
+    }
+
+    /** A new day, no mix yet, or most of it gone from the library (hidden folders, deleted files). */
+    private fun mixNeedsRebuild(songList: List<Song>): Boolean {
+        if (MixStore.day(getApplication()) != MixStore.today()) return true
+        val ids = _mixIds.value
+        if (ids.isEmpty()) return true
+        val present = songList.mapTo(HashSet()) { it.id }
+        return ids.count { it in present } < ids.size / 2
+    }
+
+    private fun buildMix(songList: List<Song>, signals: Map<Long, SongSignals>) {
+        val mix = MixForYou.forLibrary(songList, signals, System.currentTimeMillis(), kotlin.random.Random.Default)
+        val ids = mix.map { it.id }
+        MixStore.save(getApplication(), MixStore.today(), ids)
+        _mixIds.value = ids
+    }
+
+    /** "New mix": picks a fresh one right away. */
+    fun refreshMix() {
+        val songList = _songs.value
+        if (songList.isEmpty()) return
+        viewModelScope.launch(Dispatchers.Default) {
+            buildMix(songList, TasteStore.signals.value)
+            showMessage("New mix ready")
+        }
+    }
+
+    /**
+     * Mix for you, Liked Songs, Most Played, Recently Added and Rediscover, derived live from
+     * Room + MediaStore.
+     */
+    val smartPlaylists: StateFlow<List<SmartPlaylist>> = combine(_songs, playStats, likedEntities, _mixIds) { songList, stats, liked, mixIds ->
         val songMap = songList.associateBy { it.id }
         val monthAgo = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
         listOf(
+            SmartPlaylist(SmartPlaylistType.FOR_YOU, mixIds.mapNotNull { songMap[it] }),
             SmartPlaylist(SmartPlaylistType.LIKED, liked.mapNotNull { songMap[it.songId] }),
             SmartPlaylist(
                 SmartPlaylistType.MOST_PLAYED,
