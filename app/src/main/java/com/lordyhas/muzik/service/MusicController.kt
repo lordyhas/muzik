@@ -205,39 +205,32 @@ class MusicController(private val context: Context) {
     }
 
     /**
-     * Plays [songs] (an album, a playlist, a list) from [startIndex]. It replaces the whole
-     * queue, added songs included. With shuffle on, the songs after the first one are shuffled.
+     * Plays [songs] (an album, a playlist, a list) in their order from [startIndex]. It replaces
+     * the whole queue, added songs included, and turns shuffle off: like in other players, Play
+     * or tapping a song plays the list in order, even if the previous one was shuffled.
      */
     fun playSongList(songs: List<Song>, startIndex: Int) {
-        val controller = mediaController ?: return
         if (songs.isEmpty()) return
-        remember(songs)
-        val start = startIndex.coerceIn(0, songs.lastIndex)
-        val items = songs.mapIndexed { i, song -> song.toMediaItem(contextOrder = i) }
-        val playItems = if (PlaybackSettings.shuffle.value) {
-            val rest = songs.indices.drop(start + 1)
-            items.take(start + 1) + SmartShuffle.order(rest, { songs[it].tasteItem() }).map { items[it] }
-        } else {
-            items
-        }
-
-        controller.shuffleModeEnabled = false
-        controller.setMediaItems(playItems, start, 0L)
-        controller.prepare()
-        controller.play()
-        persist()
+        start(songs, songs.indices.toList(), startIndex.coerceIn(0, songs.lastIndex), shuffle = false)
     }
 
     /**
-     * Plays [songs] from the first one in exactly this order, even with shuffle on: a song
-     * radio comes already ordered, closest songs first.
+     * The Shuffle button: plays [songs] in smart shuffle order (see SmartShuffle) and turns
+     * shuffle on. Each song keeps its place in the list, so turning shuffle off puts the songs
+     * still to come back in order.
      */
-    fun playInOrder(songs: List<Song>) {
-        val controller = mediaController ?: return
+    fun playShuffled(songs: List<Song>) {
         if (songs.isEmpty()) return
+        start(songs, SmartShuffle.order(songs.indices.toList(), { songs[it].tasteItem() }), 0, shuffle = true)
+    }
+
+    /** Plays [songs] in the given [order] (indices into [songs]) from [startIndex] of that order. */
+    private fun start(songs: List<Song>, order: List<Int>, startIndex: Int, shuffle: Boolean) {
+        val controller = mediaController ?: return
         remember(songs)
+        PlaybackSettings.setShuffle(shuffle)
         controller.shuffleModeEnabled = false
-        controller.setMediaItems(songs.mapIndexed { i, song -> song.toMediaItem(contextOrder = i) }, 0, 0L)
+        controller.setMediaItems(order.map { songs[it].toMediaItem(contextOrder = it) }, startIndex, 0L)
         controller.prepare()
         controller.play()
         persist()

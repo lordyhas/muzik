@@ -32,7 +32,6 @@ import com.lordyhas.muzik.data.model.filteredBy
 import com.lordyhas.muzik.data.model.forVoiceSearch
 import com.lordyhas.muzik.data.model.groupIntoAlbums
 import com.lordyhas.muzik.data.model.groupIntoFolders
-import com.lordyhas.muzik.data.model.tasteItem
 import com.lordyhas.muzik.data.model.mergeEditedOrder
 import com.lordyhas.muzik.data.repository.LibraryFilterStore
 import com.lordyhas.muzik.data.repository.MixStore
@@ -52,7 +51,6 @@ import com.lordyhas.muzik.service.EqualizerInfo
 import com.lordyhas.muzik.service.EqualizerSettings
 import com.lordyhas.muzik.service.MusicController
 import com.lordyhas.muzik.service.PlaybackSettings
-import com.lordyhas.muzik.service.SmartShuffle
 import com.lordyhas.muzik.service.SleepTimer
 import com.lordyhas.muzik.ui.components.UiMessage
 import kotlinx.coroutines.Dispatchers
@@ -592,12 +590,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun playPlaylist(playlist: Playlist, startSong: Song? = null, shuffle: Boolean = false) {
-        val songs = if (shuffle) SmartShuffle.order(playlist.songs, Song::tasteItem) else playlist.songs
-        if (songs.isNotEmpty()) {
-            val targetSong = startSong ?: songs.first()
-            playSong(targetSong, songs)
-            _playingPlaylistId.value = playlist.id
-        }
+        val songs = playlist.songs
+        if (songs.isEmpty()) return
+        if (shuffle) playShuffled(songs) else playSong(startSong ?: songs.first(), songs)
+        _playingPlaylistId.value = playlist.id
     }
 
     /** Plays the songs matching a voice search ("play <query> on Muzik") once the library and player are ready. */
@@ -618,13 +614,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun playRandom() = playShuffled(_songs.value)
 
     /**
-     * Plays [songs] in smart shuffle order (see SmartShuffle): favorites tend to come first,
-     * songs heard in the last hours later, and artists are spread out.
+     * The Shuffle button: plays [songs] in smart shuffle order (see SmartShuffle) with shuffle
+     * on. Favorites tend to come first, songs heard in the last hours later, and artists are
+     * spread out.
      */
     fun playShuffled(songs: List<Song>) {
         if (songs.isEmpty()) return
-        val ordered = SmartShuffle.order(songs, Song::tasteItem)
-        playSong(ordered.first(), ordered)
+        _playingPlaylistId.value = null
+        musicController.playShuffled(songs)
     }
 
     /**
@@ -643,7 +640,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 SongRadio.build(seed, library, TasteStore.profile(), together, System.currentTimeMillis(), kotlin.random.Random.Default)
             }
             _playingPlaylistId.value = null
-            musicController.playInOrder(radio)
+            musicController.playSongList(radio, 0)
             showMessage("Radio · ${seed.title}")
         }
     }
