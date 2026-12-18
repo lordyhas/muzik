@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
 import com.lordyhas.muzik.ui.screens.MainAppScreen
+import com.lordyhas.muzik.ui.components.TrailingTimeStore
 import com.lordyhas.muzik.ui.theme.AppThemeStore
 import com.lordyhas.muzik.ui.theme.BackgroundDark
 import com.lordyhas.muzik.ui.theme.MuzikTheme
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppThemeStore.init(this)
+        TrailingTimeStore.init(this)
         enableEdgeToEdge()
 
         viewModel = androidx.lifecycle.ViewModelProvider(this)[MusicViewModel::class.java]

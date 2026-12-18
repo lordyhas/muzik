@@ -436,10 +436,17 @@ fun NowPlayingScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextPrimary.copy(alpha = 0.6f)
                             )
+                            // Time left or song length (Settings), switched by a tap.
+                            val trailingTime = TrailingTimeStore.current
                             Text(
-                                text = "-" + formatTime((duration - displayed).coerceAtLeast(0)),
+                                text = trailingTime.prefix +
+                                    formatTime(trailingTime.millis(displayed, duration)),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TextPrimary.copy(alpha = 0.6f)
+                                color = TextPrimary.copy(alpha = 0.6f),
+                                modifier = Modifier.clickable(
+                                    onClickLabel = "Show " + trailingTime.next().label.lowercase(),
+                                    onClick = TrailingTimeStore::toggle
+                                )
                             )
                         }
                     }
