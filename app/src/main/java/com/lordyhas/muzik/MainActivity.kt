@@ -91,7 +91,6 @@ class MainActivity : ComponentActivity() {
         val hasPermissions = checkPermissions()
         if (hasPermissions) {
             viewModel.setPermissionGranted(true)
-            viewModel.loadSongs()
         }
     }
 
