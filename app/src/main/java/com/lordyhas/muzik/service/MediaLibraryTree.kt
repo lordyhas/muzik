@@ -61,7 +61,7 @@ class MediaLibraryTree(private val context: Context) {
 
     private suspend fun snapshot(): Snapshot {
         cached?.takeIf { SystemClock.elapsedRealtime() - it.loadedAt < CACHE_MS }?.let { return it }
-        val songs = musicRepository.getLocalSongs(scanStorage = false).filteredBy(LibraryFilterStore.filter.value)
+        val songs = musicRepository.getLocalSongs().filteredBy(LibraryFilterStore.filter.value)
         val playlistRows = playlistRepository.getAllPlaylistSongs().first()
         val snapshot = Snapshot(
             songs = songs,
