@@ -56,6 +56,7 @@ import com.lordyhas.muzik.ui.components.UiMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -532,11 +533,20 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         if (granted) loadSongs()
     }
 
+    private var loadJob: Job? = null
+
+    /**
+     * Shows what MediaStore already knows right away, then looks for new or changed files in the
+     * background and reloads only if it found some. The loading state shows only while there is
+     * nothing to show yet.
+     */
     fun loadSongs() {
-        viewModelScope.launch {
-            _isLoading.value = true
+        if (loadJob?.isActive == true) return
+        loadJob = viewModelScope.launch {
+            _isLoading.value = _allSongs.value.isEmpty()
             reloadSongs()
             _isLoading.value = false
+            if (repository.indexNewFiles() > 0) reloadSongs()
         }
     }
 
@@ -545,9 +555,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      * With [announce], confirms the result with a message.
      */
     fun refreshLibrary(announce: Boolean = false) {
-        if (_isRefreshing.value || _isLoading.value) return
+        if (_isRefreshing.value) return
         viewModelScope.launch {
             _isRefreshing.value = true
+            loadJob?.join()
+            repository.indexNewFiles()
             reloadSongs()
             _isRefreshing.value = false
             if (announce) showMessage("Library updated · " + pluralize(_songs.value.size, "song"))
