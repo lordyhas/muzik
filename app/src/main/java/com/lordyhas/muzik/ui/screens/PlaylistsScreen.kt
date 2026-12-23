@@ -34,6 +34,7 @@ import com.composables.icons.lucide.ListVideo
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
 import com.lordyhas.muzik.data.model.Pin
+import com.lordyhas.muzik.data.model.PlaylistSort
 import com.lordyhas.muzik.data.model.SmartPlaylistType
 import com.lordyhas.muzik.ui.components.CreatePlaylistDialog
 import com.lordyhas.muzik.ui.components.EmptyState
@@ -41,6 +42,7 @@ import com.lordyhas.muzik.ui.components.LoadingState
 import com.lordyhas.muzik.ui.components.PlaylistCard
 import com.lordyhas.muzik.ui.components.ScreenHeader
 import com.lordyhas.muzik.ui.components.SmartPlaylistTile
+import com.lordyhas.muzik.ui.components.SortMenuButton
 import com.lordyhas.muzik.ui.components.pluralize
 import com.lordyhas.muzik.ui.theme.AccentPrimary
 import com.lordyhas.muzik.ui.theme.BackgroundDark
@@ -56,7 +58,9 @@ fun PlaylistsScreen(
     onEditPlaylist: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val playlists by viewModel.playlists.collectAsState()
+    val playlists by viewModel.sortedPlaylists.collectAsState()
+    val playlistSort by viewModel.playlistSort.collectAsState()
+    val playlistEnds by viewModel.playlistEnds.collectAsState()
     val smartPlaylists by viewModel.smartPlaylists.collectAsState()
     val showCreateDialog by viewModel.showCreatePlaylistDialog.collectAsState()
     val songsPendingAddToPlaylist by viewModel.songsPendingAddToPlaylist.collectAsState()
@@ -76,7 +80,14 @@ fun PlaylistsScreen(
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp)
         ) {
-            ScreenHeader(title = "Playlists", subtitle = pluralize(playlists.size, "playlist"))
+            ScreenHeader(title = "Playlists", subtitle = pluralize(playlists.size, "playlist")) {
+                SortMenuButton(
+                    options = PlaylistSort.entries,
+                    selected = playlistSort,
+                    label = { it.label },
+                    onSelect = { viewModel.setPlaylistSort(it) }
+                )
+            }
 
             if (isLoading) {
                 LoadingState()
@@ -139,13 +150,18 @@ fun PlaylistsScreen(
                         items(playlists, key = { it.id }) { playlist ->
                             PlaylistCard(
                                 playlist = playlist,
+                                modifier = Modifier.animateItem(),
                                 isCurrent = playlist.id == playingPlaylistId,
                                 isPlaying = isPlaying,
                                 onClick = { onPlaylistClick(playlist.id) },
                                 onEdit = { onEditPlaylist(playlist.id) },
                                 onDelete = { viewModel.deletePlaylist(playlist.id) },
                                 isPinned = Pin.playlist(playlist.id) in pins,
-                                onTogglePin = { viewModel.togglePin(Pin.playlist(playlist.id)) }
+                                onTogglePin = { viewModel.togglePin(Pin.playlist(playlist.id)) },
+                                isKeptFirst = playlist.id == playlistEnds.firstId,
+                                onToggleKeptFirst = { viewModel.toggleKeptFirst(playlist) },
+                                isKeptLast = playlist.id == playlistEnds.lastId,
+                                onToggleKeptLast = { viewModel.toggleKeptLast(playlist) }
                             )
                         }
                     }

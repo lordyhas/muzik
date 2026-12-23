@@ -36,6 +36,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.lordyhas.muzik.MainActivity
 import com.lordyhas.muzik.data.repository.LibraryRepository
+import com.lordyhas.muzik.data.repository.PlaylistOrderStore
 import com.lordyhas.muzik.data.repository.TasteStore
 import com.lordyhas.muzik.service.QueuePlayer.cleanUpAfterLoop
 import com.lordyhas.muzik.service.QueuePlayer.isLoopTransition
@@ -156,6 +157,7 @@ class MusicPlaybackService : MediaLibraryService() {
         super.onCreate()
         PlaybackSettings.init(this)
         TasteStore.init(this)
+        PlaylistOrderStore.init(this)
         libraryRepository = LibraryRepository(this)
         libraryTree = MediaLibraryTree(this)
 

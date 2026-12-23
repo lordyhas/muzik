@@ -23,6 +23,8 @@ import com.lordyhas.muzik.data.model.SongSignals
 import com.lordyhas.muzik.data.model.SongSort
 import com.lordyhas.muzik.data.model.Artist
 import com.lordyhas.muzik.data.model.Playlist
+import com.lordyhas.muzik.data.model.PlaylistEnds
+import com.lordyhas.muzik.data.model.PlaylistSort
 import com.lordyhas.muzik.data.model.Song
 import com.lordyhas.muzik.data.model.HistoryPlay
 import com.lordyhas.muzik.data.model.PlayOutcome
@@ -36,6 +38,7 @@ import com.lordyhas.muzik.data.model.mergeEditedOrder
 import com.lordyhas.muzik.data.repository.LibraryFilterStore
 import com.lordyhas.muzik.data.repository.MixStore
 import com.lordyhas.muzik.data.repository.PinStore
+import com.lordyhas.muzik.data.repository.PlaylistOrderStore
 import com.lordyhas.muzik.data.repository.TasteStore
 import com.lordyhas.muzik.data.model.Pin
 import com.lordyhas.muzik.data.model.ListeningStats
@@ -91,6 +94,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         PlaybackSettings.init(application)
         LibraryFilterStore.init(application)
         PinStore.init(application)
+        PlaylistOrderStore.init(application)
         TasteStore.init(application)
     }
 
@@ -250,9 +254,13 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _artistSort = MutableStateFlow(loadEnum("artist_sort", ArtistSort.NAME))
     val artistSort: StateFlow<ArtistSort> = _artistSort.asStateFlow()
 
+    private val _playlistSort = MutableStateFlow(loadEnum("playlist_sort", PlaylistSort.OLDEST))
+    val playlistSort: StateFlow<PlaylistSort> = _playlistSort.asStateFlow()
+
     fun setSongSort(sort: SongSort) { _songSort.value = sort; saveEnum("song_sort", sort) }
     fun setAlbumSort(sort: AlbumSort) { _albumSort.value = sort; saveEnum("album_sort", sort) }
     fun setArtistSort(sort: ArtistSort) { _artistSort.value = sort; saveEnum("artist_sort", sort) }
+    fun setPlaylistSort(sort: PlaylistSort) { _playlistSort.value = sort; saveEnum("playlist_sort", sort) }
 
     private inline fun <reified T : Enum<T>> loadEnum(key: String, default: T): T =
         prefs.getString(key, null)?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default
@@ -298,6 +306,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val sortedArtists: StateFlow<List<Artist>> = combine(artists, _artistSort) { list, sort -> sort.apply(list) }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    /** The playlists kept first and last on the Playlists tab. */
+    val playlistEnds: StateFlow<PlaylistEnds> = PlaylistOrderStore.ends
+
+    val sortedPlaylists: StateFlow<List<Playlist>> = combine(
+        playlists, _playlistSort, PlaylistOrderStore.ends, PlaylistOrderStore.lastPlayed
+    ) { list, sort, ends, lastPlayed -> ends.apply(sort.apply(list, lastPlayed)) }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     /** Folders that directly contain music, A–Z. */
@@ -606,6 +622,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         if (songs.isEmpty()) return
         if (shuffle) playShuffled(songs) else playSong(startSong ?: songs.first(), songs)
         _playingPlaylistId.value = playlist.id
+        PlaylistOrderStore.markPlayed(playlist.id)
     }
 
     /** Plays the songs matching a voice search ("play <query> on Muzik") once the library and player are ready. */
@@ -757,6 +774,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             playlistRepository.deletePlaylist(id)
             PinStore.remove(Pin.playlist(id))
+            PlaylistOrderStore.remove(id)
             if (_selectedPlaylistId.value == id) _selectedPlaylistId.value = null
         }
     }
@@ -786,6 +804,20 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun togglePin(pin: Pin) {
         val pinned = PinStore.toggle(pin)
         showMessage(if (pinned) "Pinned to Home" else "Unpinned from Home")
+    }
+
+    /** Keeps [playlist] first whatever the sort order, or releases it if it already was. */
+    fun toggleKeptFirst(playlist: Playlist) {
+        val ends = playlistEnds.value.toggleFirst(playlist.id)
+        PlaylistOrderStore.setEnds(ends)
+        showMessage(if (ends.firstId == playlist.id) "${playlist.name} stays first" else "${playlist.name} follows the sort order")
+    }
+
+    /** Keeps [playlist] last whatever the sort order, or releases it if it already was. */
+    fun toggleKeptLast(playlist: Playlist) {
+        val ends = playlistEnds.value.toggleLast(playlist.id)
+        PlaylistOrderStore.setEnds(ends)
+        showMessage(if (ends.lastId == playlist.id) "${playlist.name} stays last" else "${playlist.name} follows the sort order")
     }
 
     fun removeSongFromPlaylist(playlistId: String, songId: Long) {
