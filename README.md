@@ -52,7 +52,7 @@ Grab the latest signed APK from the [Releases page](https://github.com/lordyhas/
   - **Folders**: browse music by device folder, and hide folders you don't want (voice notes, recordings, ringtones...) so their audio never shows up anywhere, Android Auto included.
   - **Library filters**: hide voice recordings (Android 12+) and skip short clips like alarms and notification sounds.
   - **Search**: one search across songs, artists, albums and playlists.
-  - **Custom Playlists**: create and delete playlists backed by **Room**, and edit them Spotify-style: rename, remove songs and drag to reorder, saved in one go (or discarded).
+  - **Custom Playlists**: create and delete playlists backed by **Room**, and edit them Spotify-style: rename, remove songs and drag to reorder, saved in one go (or discarded). Sort them by age, name or last played, and keep one always first and one always last.
   - **Smart Playlists**: *Liked Songs*, *Most Played*, *Recently Added* and *Rediscover*, built automatically from your likes and listening history.
 
 - **Tag editor** (*Muzik Tags*, its own icon in the app drawer):

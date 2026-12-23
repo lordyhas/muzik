@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -31,12 +32,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.composables.icons.lucide.ArrowDownToLine
+import com.composables.icons.lucide.ArrowUpToLine
 import com.composables.icons.lucide.EllipsisVertical
 import com.composables.icons.lucide.ListVideo
 import com.composables.icons.lucide.Lucide
@@ -65,7 +69,11 @@ fun PlaylistCard(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
     isPinned: Boolean = false,
-    onTogglePin: (() -> Unit)? = null
+    onTogglePin: (() -> Unit)? = null,
+    isKeptFirst: Boolean = false,
+    onToggleKeptFirst: (() -> Unit)? = null,
+    isKeptLast: Boolean = false,
+    onToggleKeptLast: (() -> Unit)? = null
 ) {
     var isMenuExpanded by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -86,6 +94,25 @@ fun PlaylistCard(
                     .clip(RoundedCornerShape(16.dp))
                     .border(1.dp, if (isCurrent) AccentPrimary else StrokeSubtle, RoundedCornerShape(16.dp))
             )
+            if (isKeptFirst || isKeptLast) {
+                // Same look as NowPlayingBadge: explains why this one ignores the sort order
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.65f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isKeptFirst) Lucide.ArrowUpToLine else Lucide.ArrowDownToLine,
+                        contentDescription = if (isKeptFirst) "Always first" else "Always last",
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
             if (isCurrent) {
                 NowPlayingBadge(
                     isPlaying = isPlaying,
@@ -171,6 +198,52 @@ fun PlaylistCard(
                             onClick = {
                                 isMenuExpanded = false
                                 onTogglePin()
+                            }
+                        )
+                    }
+                    if (onToggleKeptFirst != null) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    if (isKeptFirst) "Don't keep first" else "Always keep first",
+                                    color = TextPrimary,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Lucide.ArrowUpToLine,
+                                    contentDescription = null,
+                                    tint = if (isKeptFirst) AccentPrimary else TextSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                isMenuExpanded = false
+                                onToggleKeptFirst()
+                            }
+                        )
+                    }
+                    if (onToggleKeptLast != null) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    if (isKeptLast) "Don't keep last" else "Always keep last",
+                                    color = TextPrimary,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Lucide.ArrowDownToLine,
+                                    contentDescription = null,
+                                    tint = if (isKeptLast) AccentPrimary else TextSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                isMenuExpanded = false
+                                onToggleKeptLast()
                             }
                         )
                     }

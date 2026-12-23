@@ -123,7 +123,7 @@ fun MainAppScreen(
     val currentQueueIndex by viewModel.currentQueueIndex.collectAsState()
     val selectedSongForDetails by viewModel.selectedSongForDetails.collectAsState()
     val songsPendingAddToPlaylist by viewModel.songsPendingAddToPlaylist.collectAsState()
-    val playlists by viewModel.playlists.collectAsState()
+    val playlists by viewModel.sortedPlaylists.collectAsState()
     val showCreatePlaylistDialog by viewModel.showCreatePlaylistDialog.collectAsState()
     val sleepTimer by viewModel.sleepTimer.collectAsState()
     val sleepFinishSong by viewModel.sleepFinishSong.collectAsState()
