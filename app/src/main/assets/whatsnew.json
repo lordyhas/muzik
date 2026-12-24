@@ -2,6 +2,32 @@
   "_comment": "Shown to users in the 'What's new' sheet after an update, and at the top of the GitHub release notes. Newest release first. Write for listeners, not developers: what they can do now, in a sentence or two. type is new, improved or fixed.",
   "releases": [
     {
+      "versionCode": 17,
+      "versionName": "1.9.1",
+      "highlights": [
+        {
+          "type": "new",
+          "title": "Your playlists, your order",
+          "text": "Sort your playlists by age, name or the ones you played last. From a playlist's ⋮ menu, you can also keep one always first and another always last."
+        },
+        {
+          "type": "improved",
+          "title": "Play means play in order",
+          "text": "Play, or a tap on a song, now plays the album or playlist in order. Tap Shuffle when you want a surprise, and turn it off to get the order back."
+        },
+        {
+          "type": "improved",
+          "title": "Song length or time left",
+          "text": "Tap the time on the right of Now Playing to switch between the time left and the length of the song. You can also choose it in Settings."
+        },
+        {
+          "type": "improved",
+          "title": "Your music, right away",
+          "text": "Your library now shows up as soon as you open Muzik. New songs are looked for in the background."
+        }
+      ]
+    },
+    {
       "versionCode": 16,
       "versionName": "1.9.0",
       "highlights": [
