@@ -10,18 +10,22 @@ import android.provider.MediaStore
 import com.lordyhas.muzik.data.SongArtworkProvider
 import com.lordyhas.muzik.data.model.Song
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.resume
 
 class MusicRepository(private val context: Context) {
 
     private val supportedExtensions = setOf("mp3", "m4a", "wav", "flac", "ogg", "aac", "opus")
 
-    /** @param scanStorage ask the media scanner to index new files first (skipped by the playback service) */
-    suspend fun getLocalSongs(scanStorage: Boolean = true): List<Song> = withContext(Dispatchers.IO) {
-        // Trigger media scan on directories so Android indexes any newly added files
-        if (scanStorage) scanAndIndexStorage()
-
+    /**
+     * The songs MediaStore already knows, read straight from its database: fast, since it never
+     * opens the files. Call [indexNewFiles] to have files it doesn't know yet added.
+     */
+    suspend fun getLocalSongs(): List<Song> = withContext(Dispatchers.IO) {
         val songsList = mutableListOf<Song>()
 
         // Query Android MediaStore (single source of truth for all audio on the device)
@@ -154,29 +158,71 @@ class MusicRepository(private val context: Context) {
         songsList.sortedBy { it.title.lowercase() }
     }
 
-    private fun scanAndIndexStorage() {
-        try {
-            val directories = listOf(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PODCASTS),
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
-                Environment.getExternalStorageDirectory()
-            )
-
-            val filesFound = mutableListOf<File>()
-            for (dir in directories) {
-                if (dir != null && dir.exists() && dir.isDirectory) {
-                    collectAudioFiles(dir, filesFound, maxDepth = 4)
-                }
-            }
-
-            if (filesFound.isNotEmpty()) {
-                val paths = filesFound.map { it.absolutePath }.toTypedArray()
-                MediaScannerConnection.scanFile(context, paths, null, null)
+    /**
+     * Looks through the common music folders for audio files MediaStore doesn't know yet, or that
+     * changed since it read them, and waits until the media scanner has indexed them.
+     * Files it already knows are left alone, so this is cheap when nothing changed.
+     *
+     * @return how many files were sent to the scanner (0: the library is unchanged)
+     */
+    suspend fun indexNewFiles(): Int = withContext(Dispatchers.IO) {
+        val stale = try {
+            val known = knownAudioFiles()
+            findAudioFiles().filter { file ->
+                val indexedAt = known[file.absolutePath] ?: return@filter true
+                file.lastModified() / 1000 > indexedAt
             }
         } catch (e: Exception) {
             e.printStackTrace()
+            emptyList()
+        }
+        if (stale.isNotEmpty()) {
+            withTimeoutOrNull(SCAN_TIMEOUT_MS) { scan(stale.map { it.absolutePath }) }
+        }
+        stale.size
+    }
+
+    /** Path to DATE_MODIFIED (seconds) of every audio file in MediaStore. */
+    private fun knownAudioFiles(): Map<String, Long> {
+        @Suppress("DEPRECATION")
+        val projection = arrayOf(MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.DATE_MODIFIED)
+        val known = HashMap<String, Long>()
+        context.contentResolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, null, null, null
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val path = cursor.getString(0) ?: continue
+                known[path] = if (cursor.isNull(1)) 0L else cursor.getLong(1)
+            }
+        }
+        return known
+    }
+
+    private fun findAudioFiles(): List<File> {
+        val directories = listOf(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PODCASTS),
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+            Environment.getExternalStorageDirectory()
+        )
+        // The root is listed last and walked 4 levels deep, so it finds the public folders again.
+        val found = LinkedHashMap<String, File>()
+        for (dir in directories) {
+            if (dir != null && dir.exists() && dir.isDirectory) {
+                val files = mutableListOf<File>()
+                collectAudioFiles(dir, files, maxDepth = 4)
+                files.forEach { found[it.absolutePath] = it }
+            }
+        }
+        return found.values.toList()
+    }
+
+    /** Hands [paths] to the media scanner and resumes once it has finished all of them. */
+    private suspend fun scan(paths: List<String>) = suspendCancellableCoroutine { continuation ->
+        val remaining = AtomicInteger(paths.size)
+        MediaScannerConnection.scanFile(context, paths.toTypedArray(), null) { _, _ ->
+            if (remaining.decrementAndGet() == 0 && continuation.isActive) continuation.resume(Unit)
         }
     }
 
@@ -191,5 +237,9 @@ class MusicRepository(private val context: Context) {
             }
         }
     }
-}
 
+    private companion object {
+        /** Past this, the library is reloaded with whatever the scanner has indexed so far. */
+        const val SCAN_TIMEOUT_MS = 30_000L
+    }
+}

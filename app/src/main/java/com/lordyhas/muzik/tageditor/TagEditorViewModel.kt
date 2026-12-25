@@ -114,7 +114,7 @@ class TagEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     private suspend fun reload() {
         // The player already scans storage; reading MediaStore is enough here and much faster
-        _songs.value = repository.getLocalSongs(scanStorage = false).filteredBy(LibraryFilterStore.filter.value)
+        _songs.value = repository.getLocalSongs().filteredBy(LibraryFilterStore.filter.value)
     }
 
     fun setQuery(query: String) { _query.value = query }

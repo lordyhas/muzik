@@ -23,6 +23,8 @@ import com.lordyhas.muzik.data.model.SongSignals
 import com.lordyhas.muzik.data.model.SongSort
 import com.lordyhas.muzik.data.model.Artist
 import com.lordyhas.muzik.data.model.Playlist
+import com.lordyhas.muzik.data.model.PlaylistEnds
+import com.lordyhas.muzik.data.model.PlaylistSort
 import com.lordyhas.muzik.data.model.Song
 import com.lordyhas.muzik.data.model.HistoryPlay
 import com.lordyhas.muzik.data.model.PlayOutcome
@@ -32,11 +34,11 @@ import com.lordyhas.muzik.data.model.filteredBy
 import com.lordyhas.muzik.data.model.forVoiceSearch
 import com.lordyhas.muzik.data.model.groupIntoAlbums
 import com.lordyhas.muzik.data.model.groupIntoFolders
-import com.lordyhas.muzik.data.model.tasteItem
 import com.lordyhas.muzik.data.model.mergeEditedOrder
 import com.lordyhas.muzik.data.repository.LibraryFilterStore
 import com.lordyhas.muzik.data.repository.MixStore
 import com.lordyhas.muzik.data.repository.PinStore
+import com.lordyhas.muzik.data.repository.PlaylistOrderStore
 import com.lordyhas.muzik.data.repository.TasteStore
 import com.lordyhas.muzik.data.model.Pin
 import com.lordyhas.muzik.data.model.ListeningStats
@@ -52,12 +54,12 @@ import com.lordyhas.muzik.service.EqualizerInfo
 import com.lordyhas.muzik.service.EqualizerSettings
 import com.lordyhas.muzik.service.MusicController
 import com.lordyhas.muzik.service.PlaybackSettings
-import com.lordyhas.muzik.service.SmartShuffle
 import com.lordyhas.muzik.service.SleepTimer
 import com.lordyhas.muzik.ui.components.UiMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -92,6 +94,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         PlaybackSettings.init(application)
         LibraryFilterStore.init(application)
         PinStore.init(application)
+        PlaylistOrderStore.init(application)
         TasteStore.init(application)
     }
 
@@ -251,9 +254,13 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _artistSort = MutableStateFlow(loadEnum("artist_sort", ArtistSort.NAME))
     val artistSort: StateFlow<ArtistSort> = _artistSort.asStateFlow()
 
+    private val _playlistSort = MutableStateFlow(loadEnum("playlist_sort", PlaylistSort.OLDEST))
+    val playlistSort: StateFlow<PlaylistSort> = _playlistSort.asStateFlow()
+
     fun setSongSort(sort: SongSort) { _songSort.value = sort; saveEnum("song_sort", sort) }
     fun setAlbumSort(sort: AlbumSort) { _albumSort.value = sort; saveEnum("album_sort", sort) }
     fun setArtistSort(sort: ArtistSort) { _artistSort.value = sort; saveEnum("artist_sort", sort) }
+    fun setPlaylistSort(sort: PlaylistSort) { _playlistSort.value = sort; saveEnum("playlist_sort", sort) }
 
     private inline fun <reified T : Enum<T>> loadEnum(key: String, default: T): T =
         prefs.getString(key, null)?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default
@@ -299,6 +306,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val sortedArtists: StateFlow<List<Artist>> = combine(artists, _artistSort) { list, sort -> sort.apply(list) }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    /** The playlists kept first and last on the Playlists tab. */
+    val playlistEnds: StateFlow<PlaylistEnds> = PlaylistOrderStore.ends
+
+    val sortedPlaylists: StateFlow<List<Playlist>> = combine(
+        playlists, _playlistSort, PlaylistOrderStore.ends, PlaylistOrderStore.lastPlayed
+    ) { list, sort, ends, lastPlayed -> ends.apply(sort.apply(list, lastPlayed)) }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     /** Folders that directly contain music, A–Z. */
@@ -534,11 +549,20 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         if (granted) loadSongs()
     }
 
+    private var loadJob: Job? = null
+
+    /**
+     * Shows what MediaStore already knows right away, then looks for new or changed files in the
+     * background and reloads only if it found some. The loading state shows only while there is
+     * nothing to show yet.
+     */
     fun loadSongs() {
-        viewModelScope.launch {
-            _isLoading.value = true
+        if (loadJob?.isActive == true) return
+        loadJob = viewModelScope.launch {
+            _isLoading.value = _allSongs.value.isEmpty()
             reloadSongs()
             _isLoading.value = false
+            if (repository.indexNewFiles() > 0) reloadSongs()
         }
     }
 
@@ -547,9 +571,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      * With [announce], confirms the result with a message.
      */
     fun refreshLibrary(announce: Boolean = false) {
-        if (_isRefreshing.value || _isLoading.value) return
+        if (_isRefreshing.value) return
         viewModelScope.launch {
             _isRefreshing.value = true
+            loadJob?.join()
+            repository.indexNewFiles()
             reloadSongs()
             _isRefreshing.value = false
             if (announce) showMessage("Library updated · " + pluralize(_songs.value.size, "song"))
@@ -592,12 +618,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun playPlaylist(playlist: Playlist, startSong: Song? = null, shuffle: Boolean = false) {
-        val songs = if (shuffle) SmartShuffle.order(playlist.songs, Song::tasteItem) else playlist.songs
-        if (songs.isNotEmpty()) {
-            val targetSong = startSong ?: songs.first()
-            playSong(targetSong, songs)
-            _playingPlaylistId.value = playlist.id
-        }
+        val songs = playlist.songs
+        if (songs.isEmpty()) return
+        if (shuffle) playShuffled(songs) else playSong(startSong ?: songs.first(), songs)
+        _playingPlaylistId.value = playlist.id
+        PlaylistOrderStore.markPlayed(playlist.id)
     }
 
     /** Plays the songs matching a voice search ("play <query> on Muzik") once the library and player are ready. */
@@ -618,13 +643,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun playRandom() = playShuffled(_songs.value)
 
     /**
-     * Plays [songs] in smart shuffle order (see SmartShuffle): favorites tend to come first,
-     * songs heard in the last hours later, and artists are spread out.
+     * The Shuffle button: plays [songs] in smart shuffle order (see SmartShuffle) with shuffle
+     * on. Favorites tend to come first, songs heard in the last hours later, and artists are
+     * spread out.
      */
     fun playShuffled(songs: List<Song>) {
         if (songs.isEmpty()) return
-        val ordered = SmartShuffle.order(songs, Song::tasteItem)
-        playSong(ordered.first(), ordered)
+        _playingPlaylistId.value = null
+        musicController.playShuffled(songs)
     }
 
     /**
@@ -643,7 +669,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 SongRadio.build(seed, library, TasteStore.profile(), together, System.currentTimeMillis(), kotlin.random.Random.Default)
             }
             _playingPlaylistId.value = null
-            musicController.playInOrder(radio)
+            musicController.playSongList(radio, 0)
             showMessage("Radio · ${seed.title}")
         }
     }
@@ -748,6 +774,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             playlistRepository.deletePlaylist(id)
             PinStore.remove(Pin.playlist(id))
+            PlaylistOrderStore.remove(id)
             if (_selectedPlaylistId.value == id) _selectedPlaylistId.value = null
         }
     }
@@ -777,6 +804,20 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun togglePin(pin: Pin) {
         val pinned = PinStore.toggle(pin)
         showMessage(if (pinned) "Pinned to Home" else "Unpinned from Home")
+    }
+
+    /** Keeps [playlist] first whatever the sort order, or releases it if it already was. */
+    fun toggleKeptFirst(playlist: Playlist) {
+        val ends = playlistEnds.value.toggleFirst(playlist.id)
+        PlaylistOrderStore.setEnds(ends)
+        showMessage(if (ends.firstId == playlist.id) "${playlist.name} stays first" else "${playlist.name} follows the sort order")
+    }
+
+    /** Keeps [playlist] last whatever the sort order, or releases it if it already was. */
+    fun toggleKeptLast(playlist: Playlist) {
+        val ends = playlistEnds.value.toggleLast(playlist.id)
+        PlaylistOrderStore.setEnds(ends)
+        showMessage(if (ends.lastId == playlist.id) "${playlist.name} stays last" else "${playlist.name} follows the sort order")
     }
 
     fun removeSongFromPlaylist(playlistId: String, songId: Long) {

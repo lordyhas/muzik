@@ -16,6 +16,7 @@ import com.lordyhas.muzik.data.repository.LibraryFilterStore
 import com.lordyhas.muzik.data.repository.LibraryRepository
 import com.lordyhas.muzik.data.repository.MixStore
 import com.lordyhas.muzik.data.repository.MusicRepository
+import com.lordyhas.muzik.data.repository.PlaylistOrderStore
 import com.lordyhas.muzik.data.repository.PlaylistRepository
 import com.lordyhas.muzik.service.QueuePlayer.withQueueMarksOf
 import kotlinx.coroutines.flow.first
@@ -61,7 +62,7 @@ class MediaLibraryTree(private val context: Context) {
 
     private suspend fun snapshot(): Snapshot {
         cached?.takeIf { SystemClock.elapsedRealtime() - it.loadedAt < CACHE_MS }?.let { return it }
-        val songs = musicRepository.getLocalSongs(scanStorage = false).filteredBy(LibraryFilterStore.filter.value)
+        val songs = musicRepository.getLocalSongs().filteredBy(LibraryFilterStore.filter.value)
         val playlistRows = playlistRepository.getAllPlaylistSongs().first()
         val snapshot = Snapshot(
             songs = songs,
@@ -153,6 +154,7 @@ class MediaLibraryTree(private val context: Context) {
             val parent = if (songId != null) parentOf(mediaId) else mediaId
             val context = songsOf(parent, s)
             if (context.isNotEmpty()) {
+                if (parent.startsWith(PLAYLIST_PREFIX)) PlaylistOrderStore.markPlayed(parent.removePrefix(PLAYLIST_PREFIX))
                 val index = songId?.let { id -> context.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: 0
                 return MediaItemsWithStartPosition(context.mapIndexed { i, song -> song.toMediaItem(contextOrder = i) }, index, startPositionMs)
             }

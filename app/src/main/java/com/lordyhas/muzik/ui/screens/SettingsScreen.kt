@@ -30,6 +30,7 @@ import com.composables.icons.lucide.Moon
 import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Tag
+import com.composables.icons.lucide.Timer
 import com.lordyhas.muzik.service.SleepTimer
 import com.lordyhas.muzik.tageditor.TagEditorActivity
 import com.lordyhas.muzik.ui.components.AudioEffectsSheet
@@ -41,6 +42,7 @@ import com.lordyhas.muzik.ui.components.SettingsRow
 import com.lordyhas.muzik.ui.components.SettingsRowTrailing
 import com.lordyhas.muzik.ui.components.SleepTimerSheet
 import com.lordyhas.muzik.ui.components.ThemePicker
+import com.lordyhas.muzik.ui.components.TrailingTimeStore
 import com.lordyhas.muzik.ui.components.pluralize
 import com.lordyhas.muzik.ui.components.rememberSleepRemaining
 import com.lordyhas.muzik.ui.theme.AccentSecondary
@@ -165,7 +167,16 @@ fun SettingsScreen(
                 subtitle = (if (equalizer.enabled) "Equalizer on" else "Equalizer off") +
                     " · " + formatSpeed(playbackSpeed),
                 iconTint = AccentSecondary,
-                onClick = { showAudioEffects = true },
+                onClick = { showAudioEffects = true }
+            )
+            val trailingTime = TrailingTimeStore.current
+            SettingsRow(
+                icon = Lucide.Timer,
+                title = "Time on the right",
+                subtitle = trailingTime.description,
+                iconTint = AccentSecondary,
+                onClick = TrailingTimeStore::toggle,
+                trailing = SettingsRowTrailing.None,
                 showDivider = false
             )
         }
